@@ -4,7 +4,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 
 ## Estado atual (13/12/2026)
 
-**v1.0.0** (`version: 1.0.0+1`, `versaoApp` em `lib/shared/atualizacao.dart`). `flutter analyze` limpo, **87 testes** passando e APK de debug compilando. Schema na **v4**.
+**v1.0.1** (`version: 1.0.1+2`, `versaoApp` em `lib/shared/atualizacao.dart`). `flutter analyze` limpo, **99 testes** passando e APK de debug compilando. Schema na **v4**.
 
 | Bloco | Conteúdo | Situação |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 | Etapa H1 · Relatórios | `RelatoriosRepo` (`lib/db/relatorios_repo.dart`), portes do `customerReportRepository` e do `annualTaxRepository` sem o valor pago sem extrato: uma consulta com `LEFT JOIN` nos pagamentos e agrupamento em Dart; `criado_em` convertido de UTC para hora local; recibo sem parcela usa o mês e o ano da emissão. Aba **Relatórios** (4ª) com "Por cliente" (ano da parcela, folha "Filtros (n)" com clientes, período, forma, situação, nota fiscal e limite; totais com e sem NF; calendário de 12 meses; recibos com pagamentos filtrados) e "IRPF" (ano-calendário, resumo, recebimentos por mês, detalhamento por cliente, "Copiar resumo" via `Clipboard`) | concluído |
 | Etapa H2 · PDF dos relatórios | `lib/shared/relatorios_pdf.dart`: `gerarRelatorioClientesPdf` (A4 retrato: totais com e sem NF, legenda, calendário de 12 meses com cor e situação escrita, recibos e pagamentos filtrados) e `gerarDemonstrativoIrpfPdf` (A4 paisagem: resumo, tabela mensal com total e detalhamento de 8 colunas), margem de 15 mm, `latin1Seguro` e as peças do PDF do recibo; nomes `relatorio_clientes_<carimbo>.pdf` e `demonstrativo_irpf_<ano>_<carimbo>.pdf`. `BotoesPdf` e `compartilharOuSalvarPdf` (`lib/widgets/pdf_acoes.dart`) usados nas duas visões de Relatórios e na visualização do recibo | concluído |
 | v1.0.0 · Lançamento | Licença MIT, `assets/banner.svg` e README; ícone do app com a marca (`flutter_launcher_icons` só em dev, ícone adaptativo e monocromático); logo da empresa nos PDFs dos relatórios; "Buscar atualizações" na aba Empresa (release `latest` do GitHub pelo `HttpClient`, links aceitos só do próprio repositório, APK aberto no navegador com `url_launcher`; permissão INTERNET só para isso); assinatura de release por `android/key.properties` (fora do Git) | concluído |
+| v1.0.1 · Melhorias | PDFs só com a logo da empresa (caixa única 150x60); relatório **por aluno** e filtros de clientes e alunos combinados (a seleção ganha do limite); ficha do cliente com histórico, Novo recibo e WhatsApp; resumo do recibo pelo WhatsApp; lista de recibos com filtro de cliente, aluno e Em aberto; lembrete de backup após 30 dias; assinatura em tela cheia na horizontal com Desfazer | concluído |
 
 Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e quebrava o filtro e as recargas no modo debug. A regra agora é usar callback com chaves (veja `CLAUDE.md`).
 

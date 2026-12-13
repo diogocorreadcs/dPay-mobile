@@ -44,16 +44,16 @@ void main() {
 
   test('lerRelease escolhe o APK, ignora outros arquivos e cai na página da release', () {
     final r = lerRelease({
-      'tag_name': 'v1.0.1',
+      'tag_name': 'v99.0.0',
       'body': '  ## Novidades\n- Correções  ',
-      'html_url': '$_base/tag/v1.0.1',
+      'html_url': '$_base/tag/v99.0.0',
       'assets': [
-        {'browser_download_url': '$_base/download/v1.0.1/notas.txt'},
-        {'browser_download_url': '$_base/download/v1.0.1/dPay-mobile-1.0.1.apk'},
+        {'browser_download_url': '$_base/download/v99.0.0/notas.txt'},
+        {'browser_download_url': '$_base/download/v99.0.0/dPay-mobile-99.0.0.apk'},
       ],
     });
-    expect((r.versao, r.notas, r.temApk, r.maisNova), ('1.0.1', '## Novidades\n- Correções', true, true));
-    expect(r.link.toString(), '$_base/download/v1.0.1/dPay-mobile-1.0.1.apk');
+    expect((r.versao, r.notas, r.temApk, r.maisNova), ('99.0.0', '## Novidades\n- Correções', true, true));
+    expect(r.link.toString(), '$_base/download/v99.0.0/dPay-mobile-99.0.0.apk');
 
     final semApk = lerRelease({'tag_name': 'v$versaoApp', 'html_url': '$_base/tag/v$versaoApp', 'assets': []});
     expect((semApk.temApk, semApk.maisNova, semApk.link.toString()), (false, false, '$_base/tag/v$versaoApp'));
