@@ -42,7 +42,6 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 ## Ressalvas conhecidas
 
 - **PDF sem histórico:** o PDF não é guardado (o desktop guarda em `pdfs/` e grava `pdf_path`). Para ter histórico de emitidos, criar a v5 com `pdf_path` e incluir `pdfs/` no backup.
-- **Sem marca dPay no PDF:** sem logo cadastrado, o PDF sai sem imagem no topo (o desktop usa a marca dPay).
 
 - **Assinatura da empresa no recibo:** como no desktop, o recibo mostra a assinatura **atual** do perfil quando "Empresa assinou" está marcado. Trocar a assinatura no perfil muda os recibos antigos.
 - **Assinatura do cliente desenhada:** é uma extensão do mobile (o desktop só marca "Cliente assinou"). O desktop exibe a imagem se `assinatura_cliente_path` estiver preenchido, mas não restaura backup do mobile.

@@ -1,10 +1,19 @@
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../db/database.dart';
+import '../db/empresa_repo.dart';
+import '../models/empresa.dart';
+
+/// Logo dos PDFs: a da empresa ou, sem logo cadastrada (ou com o arquivo sumido), a marca do dPay,
+/// como o receiptPdfService do desktop.
+Future<Uint8List> logoDoPdf(EmpresaRepo repo, Empresa empresa) async {
+  final arquivo = repo.imagem(empresa.logo);
+  if (arquivo != null) return arquivo.readAsBytes(); // imagem() só devolve arquivo que existe
+  return (await rootBundle.load('assets/dpay-logo.png')).buffer.asUint8List();
+}
 
 /// Gera o PDF na hora (nada fica guardado) e abre o menu de compartilhar do Android ou o "Salvar como".
 /// Erros (da geração ou do sistema) aparecem num aviso.

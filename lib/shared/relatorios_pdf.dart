@@ -20,7 +20,7 @@ String nomeArquivoRelatorioClientes(DateTime agora) => 'relatorio_clientes_${car
 String nomeArquivoIrpf(int ano, DateTime agora) => 'demonstrativo_irpf_${ano}_${carimboArquivo(agora)}.pdf';
 
 /// A4 retrato: totais, legenda e, por cliente, calendário de 12 meses, recibos e pagamentos filtrados.
-Future<Uint8List> gerarRelatorioClientesPdf(RelatorioClientes r) {
+Future<Uint8List> gerarRelatorioClientesPdf(RelatorioClientes r, {Uint8List? logo}) => pdfComImagens((imagem) {
   final f = r.filtros;
   final doc = pw.Document(title: 'Relatório por cliente', author: 'dPay');
   doc.addPage(
@@ -29,6 +29,7 @@ Future<Uint8List> gerarRelatorioClientesPdf(RelatorioClientes r) {
       margin: _margem,
       build: (_) => [
         _cabecalho(
+          imagem(logo),
           'Relatório por cliente',
           'Ano da parcela: ${f.anoParcela}',
           '${f.descricaoFiltros} · ${f.descricaoPeriodo}',
@@ -61,10 +62,10 @@ Future<Uint8List> gerarRelatorioClientesPdf(RelatorioClientes r) {
     ),
   );
   return doc.save();
-}
+});
 
 /// A4 paisagem, como o desktop: as 8 colunas do detalhamento não cabem em retrato.
-Future<Uint8List> gerarDemonstrativoIrpfPdf(DemonstrativoIrpf d) {
+Future<Uint8List> gerarDemonstrativoIrpfPdf(DemonstrativoIrpf d, {Uint8List? logo}) => pdfComImagens((imagem) {
   final doc = pw.Document(title: 'Demonstrativo anual para conferência do IRPF', author: 'dPay');
   final totalMeses = d.meses.fold(0, (s, m) => s + m.pagamentos);
   doc.addPage(
@@ -73,6 +74,7 @@ Future<Uint8List> gerarDemonstrativoIrpfPdf(DemonstrativoIrpf d) {
       margin: _margem,
       build: (_) => [
         _cabecalho(
+          imagem(logo),
           'Demonstrativo anual para conferência do IRPF',
           'Ano-calendário ${d.ano}',
           '${d.clientes.length} clientes · ${d.recibos} recibos · Contratado e saldo pela referência da parcela; '
@@ -150,24 +152,40 @@ Future<Uint8List> gerarDemonstrativoIrpfPdf(DemonstrativoIrpf d) {
     ),
   );
   return doc.save();
-}
+});
 
-/// O document-heading do desktop: marca, título, período e filtros.
-pw.Widget _cabecalho(String titulo, String periodo, String filtros) => pw.Container(
+/// O document-heading do desktop (marca, título, período e filtros), com a logo à direita.
+pw.Widget _cabecalho(pw.ImageProvider? logo, String titulo, String periodo, String filtros) => pw.Container(
   margin: const pw.EdgeInsets.only(bottom: 12),
   padding: const pw.EdgeInsets.only(bottom: 10),
   decoration: const pw.BoxDecoration(
     border: pw.Border(bottom: pw.BorderSide(color: pdfBorda)),
   ),
-  child: pw.Column(
+  child: pw.Row(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
-      textoPdf('dPay · DEMONSTRATIVO LOCAL', tamanho: 8, cor: pdfPago, negrito: true),
-      pw.SizedBox(height: 4),
-      textoPdf(titulo, tamanho: 18, negrito: true),
-      pw.SizedBox(height: 4),
-      textoPdf(periodo, tamanho: 10),
-      textoPdf(filtros, tamanho: 8, cor: pdfSecundario),
+      pw.Expanded(
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            textoPdf('dPay · DEMONSTRATIVO LOCAL', tamanho: 8, cor: pdfPago, negrito: true),
+            pw.SizedBox(height: 4),
+            textoPdf(titulo, tamanho: 18, negrito: true),
+            pw.SizedBox(height: 4),
+            textoPdf(periodo, tamanho: 10),
+            textoPdf(filtros, tamanho: 8, cor: pdfSecundario),
+          ],
+        ),
+      ),
+      if (logo != null) ...[
+        pw.SizedBox(width: 12),
+        pw.Container(
+          width: 120,
+          height: 48,
+          alignment: pw.Alignment.topRight,
+          child: pw.Image(logo, fit: pw.BoxFit.contain),
+        ),
+      ],
     ],
   ),
 );

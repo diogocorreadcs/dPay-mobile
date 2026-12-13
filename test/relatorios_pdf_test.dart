@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dpay_mobile/db/clientes_repo.dart';
@@ -90,6 +91,21 @@ void main() {
     final irpfPdf = await gerarDemonstrativoIrpfPdf(await relatorios.demonstrativoIrpf(2027));
     expect(paginas(clientesPdf), greaterThan(10));
     expect(paginas(irpfPdf), greaterThan(1));
+  });
+  test('logo válida entra; inválida ou corrompida fica de fora sem quebrar os PDFs', () async {
+    final logoDpay = File('assets/dpay-logo.png').readAsBytesSync();
+    final r = await relatorios.relatorioClientes(const FiltrosRelatorio(anoParcela: 2030));
+    final d = await relatorios.demonstrativoIrpf(2030);
+    for (final gerar in <Future<Uint8List> Function(Uint8List?)>[
+      (logo) => gerarRelatorioClientesPdf(r, logo: logo),
+      (logo) => gerarDemonstrativoIrpfPdf(d, logo: logo),
+    ]) {
+      final sem = await gerar(null);
+      expect((await gerar(logoDpay)).length, greaterThan(sem.length));
+      for (final ruim in [utf8.encode('não sou uma imagem'), Uint8List.sublistView(logoDpay, 0, 40)]) {
+        expect(ehPdf(await gerar(Uint8List.fromList(ruim))), isTrue);
+      }
+    }
   });
 }
 

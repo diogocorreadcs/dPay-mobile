@@ -26,6 +26,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/dpay-logo.png # logo padrão dos PDFs (as outras artes de assets/ ficam fora do APK)
 
 # Ícones do Android (dart run flutter_launcher_icons). Só roda quando a arte mudar; não entra no APK.
 flutter_launcher_icons:

@@ -58,17 +58,8 @@ Future<Uint8List> gerarReciboPdf({
   Uint8List? logo,
   Uint8List? assinaturaEmpresa,
   Uint8List? assinaturaCliente,
-}) async {
-  Future<Uint8List> montar(bool comImagens) {
-    pw.ImageProvider? imagem(Uint8List? bytes) {
-      if (!comImagens || bytes == null || bytes.isEmpty) return null;
-      try {
-        return pw.MemoryImage(bytes); // lê o cabeçalho e recusa formato desconhecido
-      } catch (_) {
-        return null;
-      }
-    }
-
+}) {
+  return pdfComImagens((imagem) {
     final documento = pw.Document(title: latin1Seguro(recibo.codigo), author: latin1Seguro(empresa.nomeExibicao));
     documento.addPage(
       pw.MultiPage(
@@ -79,13 +70,27 @@ Future<Uint8List> gerarReciboPdf({
       ),
     );
     return documento.save();
+  });
+}
+
+/// Monta o PDF com as imagens que puderem ser lidas: formato desconhecido fica de fora, e uma imagem com
+/// cabeçalho válido mas corrompida (que só falha ao montar) faz o PDF sair de novo sem nenhuma imagem.
+Future<Uint8List> pdfComImagens(
+  Future<Uint8List> Function(pw.ImageProvider? Function(Uint8List?) imagem) montar,
+) async {
+  pw.ImageProvider? ler(Uint8List? bytes) {
+    if (bytes == null || bytes.isEmpty) return null;
+    try {
+      return pw.MemoryImage(bytes); // lê o cabeçalho e recusa formato desconhecido
+    } catch (_) {
+      return null;
+    }
   }
 
   try {
-    return await montar(true);
+    return await montar(ler);
   } catch (_) {
-    // Imagem com cabeçalho válido, mas corrompida: só falha ao montar. Sai sem as imagens.
-    return montar(false);
+    return montar((_) => null);
   }
 }
 

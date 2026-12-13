@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../db/clientes_repo.dart';
 import '../db/database.dart';
+import '../db/empresa_repo.dart';
 import '../db/relatorios_repo.dart';
 import '../models/cliente.dart';
 import '../models/pagamento.dart';
@@ -115,6 +116,12 @@ class _Vazio extends StatelessWidget {
   }
 }
 
+/// Logo da empresa (ou a marca do dPay) para os PDFs dos relatórios.
+Future<Uint8List> _logo(RelatoriosRepo relatorios) async {
+  final empresa = EmpresaRepo(relatorios.db);
+  return logoDoPdf(empresa, await empresa.obter());
+}
+
 Widget _carregando() => const Padding(
   padding: EdgeInsets.all(32),
   child: Center(child: CircularProgressIndicator()),
@@ -213,7 +220,9 @@ class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: BotoesPdf(
-                    gerar: r == null ? null : () => gerarRelatorioClientesPdf(r),
+                    gerar: r == null
+                        ? null
+                        : () async => gerarRelatorioClientesPdf(r, logo: await _logo(widget.relatorios)),
                     nome: () => nomeArquivoRelatorioClientes(DateTime.now()),
                     titulo: 'Salvar PDF do relatório',
                   ),
@@ -700,7 +709,9 @@ class _DemonstrativoIrpfState extends State<_DemonstrativoIrpf> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: BotoesPdf(
-                gerar: d == null ? null : () => gerarDemonstrativoIrpfPdf(d),
+                gerar: d == null
+                    ? null
+                    : () async => gerarDemonstrativoIrpfPdf(d, logo: await _logo(widget.relatorios)),
                 nome: () => nomeArquivoIrpf(_ano, DateTime.now()),
                 titulo: 'Salvar PDF do demonstrativo',
               ),

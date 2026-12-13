@@ -95,13 +95,13 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
   }
 
   /// PDF do recibo com as imagens que estiverem disponíveis.
-  Future<Uint8List> _gerarPdf(Recibo r, List<Pagamento> pagamentos, Empresa empresa) {
+  Future<Uint8List> _gerarPdf(Recibo r, List<Pagamento> pagamentos, Empresa empresa) async {
     Uint8List? ler(String? nome) => _empresa.imagem(nome)?.readAsBytesSync();
     return gerarReciboPdf(
       recibo: r,
       pagamentos: pagamentos,
       empresa: empresa,
-      logo: ler(empresa.logo),
+      logo: await logoDoPdf(_empresa, empresa),
       assinaturaEmpresa: r.empresaAssinou ? ler(empresa.assinatura) : null,
       assinaturaCliente: r.clienteAssinou ? ler(r.assinaturaCliente) : null,
     );
