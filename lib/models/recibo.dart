@@ -1,0 +1,66 @@
+import '../shared/transport_description.dart';
+
+class Recibo {
+  const Recibo({
+    required this.id,
+    required this.clienteId,
+    required this.clienteNome,
+    required this.clienteCpf,
+    required this.clienteTelefone,
+    required this.clienteEndereco,
+    required this.descricao,
+    required this.valorTotal,
+    required this.valorPago,
+    required this.criadoEm,
+    required this.notaFiscal,
+    required this.parcelaArtigo,
+    required this.parcelaNomeAluno,
+    required this.parcelaMes,
+    required this.parcelaAno,
+  });
+
+  final int id;
+  final int clienteId;
+  final String clienteNome;
+  final String clienteCpf;
+  final String clienteTelefone;
+  final String clienteEndereco;
+  final String descricao;
+  final int valorTotal; // centavos
+  final int valorPago; // centavos, SUM(recibo_pagamentos.valor)
+  final String criadoEm; // ISO-8601 UTC
+  final bool notaFiscal;
+  // Parcela: nulos só em recibos criados antes da v2.
+  final String? parcelaArtigo; // 'do' | 'da'
+  final String? parcelaNomeAluno;
+  final int? parcelaMes;
+  final int? parcelaAno;
+
+  int get saldo => valorTotal > valorPago ? valorTotal - valorPago : 0;
+  bool get quitado => saldo == 0;
+
+  /// "RECIBO 00001", como no desktop.
+  String get codigo => 'RECIBO ${id.toString().padLeft(5, '0')}';
+
+  /// "Março de 2026" ou null.
+  String? get parcela =>
+      parcelaMes == null || parcelaAno == null ? null : '${mesesParcela[parcelaMes! - 1]} de $parcelaAno';
+
+  factory Recibo.fromMap(Map<String, Object?> m) => Recibo(
+    id: m['id'] as int,
+    clienteId: m['cliente_id'] as int,
+    clienteNome: m['cliente_nome'] as String,
+    clienteCpf: m['cliente_cpf'] as String,
+    clienteTelefone: m['cliente_telefone'] as String,
+    clienteEndereco: m['cliente_endereco'] as String,
+    descricao: m['descricao'] as String,
+    valorTotal: m['valor_total'] as int,
+    valorPago: m['valor_pago'] as int,
+    criadoEm: m['criado_em'] as String,
+    notaFiscal: m['nota_fiscal_emitida'] == 1,
+    parcelaArtigo: m['parcela_artigo'] as String?,
+    parcelaNomeAluno: m['parcela_nome_aluno'] as String?,
+    parcelaMes: m['parcela_mes'] as int?,
+    parcelaAno: m['parcela_ano'] as int?,
+  );
+}

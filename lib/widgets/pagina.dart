@@ -1,0 +1,187 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../shared/money.dart';
+import '../theme.dart';
+
+/// Topo das telas principais, como no desktop: seção em caixa alta, título e linha de apoio.
+class Cabecalho extends StatelessWidget {
+  const Cabecalho({super.key, required this.secao, required this.titulo, this.descricao});
+  final String secao;
+  final String titulo;
+  final String? descricao;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            secao,
+            style: const TextStyle(
+              color: corTextoSecundario,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .9,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            titulo,
+            style: const TextStyle(color: corTexto, fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.6),
+          ),
+          if (descricao != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(descricao!, style: const TextStyle(color: corTextoSecundario)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Faixa de indicadores no topo das listas (ex.: "Clientes na lista", "Saldo em aberto").
+class Indicadores extends StatelessWidget {
+  const Indicadores(this.itens, {super.key});
+  final List<(String rotulo, String valor, Color? cor)> itens;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: corBorda),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        children: [
+          for (final (rotulo, valor, cor) in itens)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(rotulo, style: const TextStyle(color: corTextoSecundario, fontSize: 12)),
+                  Text(
+                    valor,
+                    style: TextStyle(
+                      color: cor ?? corTexto,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: numerosTabulares,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aplica uma máscara (maskCpf, maskPhone, maskCnpj) enquanto digita.
+class Mascara extends TextInputFormatter {
+  Mascara(this.mascara);
+  final String Function(String) mascara;
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final texto = mascara(newValue.text);
+    // shortcut: cursor sempre vai para o fim; editar no meio do número reposiciona. Melhorar se incomodar.
+    return TextEditingValue(
+      text: texto,
+      selection: TextSelection.collapsed(offset: texto.length),
+    );
+  }
+}
+
+/// Rótulo de seção em caixa alta ("RECIBO PARA", "EXTRATO DE PAGAMENTOS").
+class RotuloSecao extends StatelessWidget {
+  const RotuloSecao(this.texto, {super.key});
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        texto.toUpperCase(),
+        style: const TextStyle(color: corTextoSecundario, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .9),
+      ),
+    );
+  }
+}
+
+/// Total / Pago / Falta, com o "Falta" em âmbar enquanto houver saldo (como no desktop).
+class ResumoFinanceiro extends StatelessWidget {
+  const ResumoFinanceiro({super.key, required this.total, required this.pago});
+  final int total;
+  final int pago;
+
+  @override
+  Widget build(BuildContext context) {
+    final falta = total > pago ? total - pago : 0;
+    return Column(
+      children: [
+        _LinhaValor('Total', total),
+        _LinhaValor('Pago', pago),
+        _LinhaValor('Falta', falta, pendente: falta > 0),
+      ],
+    );
+  }
+}
+
+class _LinhaValor extends StatelessWidget {
+  const _LinhaValor(this.rotulo, this.centavos, {this.pendente = false});
+  final String rotulo;
+  final int centavos;
+  final bool pendente;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: pendente ? corPendenteFundo : Colors.white,
+        border: Border.all(color: pendente ? const Color(0xFFF2D99A) : corBorda),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        children: [
+          Text(rotulo, style: const TextStyle(color: corTextoSecundario)),
+          const Spacer(),
+          Text(
+            formatCurrency(centavos),
+            style: TextStyle(
+              color: pendente ? corPendente : corTexto,
+              fontWeight: FontWeight.w600,
+              fontFeatures: numerosTabulares,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Calendário para escolher uma data (pagamentos).
+Future<DateTime?> escolherData(BuildContext context, DateTime inicial, {String titulo = 'Data do pagamento'}) {
+  // shortcut: meses do calendário em inglês (flutter_localizations ainda usa o Material antigo,
+  // não o material_ui); trocar quando houver localização compatível. Só calendário, sem digitar mm/dd.
+  return showDatePicker(
+    context: context,
+    initialDate: inicial,
+    firstDate: DateTime(2000),
+    lastDate: DateTime(2100),
+    initialEntryMode: DatePickerEntryMode.calendarOnly,
+    helpText: titulo,
+    cancelText: 'Cancelar',
+    confirmText: 'OK',
+  );
+}
