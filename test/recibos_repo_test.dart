@@ -130,11 +130,11 @@ void main() {
       });
       await v1.close();
 
-      final atual = await abrirBanco(caminho, 2);
+      final atual = await abrirBanco(caminho); // v1 -> atual, passando pela v2
       final r = (await RecibosRepo(atual).buscar(recibo))!;
       expect((r.descricao, r.valorPago, r.quitado, r.notaFiscal), ('Antigo', 5000, true, false));
       expect((r.parcelaArtigo, r.parcelaMes, r.parcelaAno, r.parcela), (null, null, null, null));
-      expect(await atual.getVersion(), 2);
+      expect(await atual.getVersion(), versaoDoBanco);
       await atual.close();
     } finally {
       await pasta.delete(recursive: true);

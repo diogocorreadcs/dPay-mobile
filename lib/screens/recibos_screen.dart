@@ -113,6 +113,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
     if (_ano != null && !anos.contains(_ano)) _ano = null; // o ano filtrado pode ter sumido após uma edição
     final pendentes = todos.where((r) => !r.quitado).length;
     final emAberto = todos.fold(0, (soma, r) => soma + r.saldo);
+    final bloqueados = todos.where((r) => r.bloqueado).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,6 +127,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
           ('No arquivo', '${todos.length}', null),
           ('Com saldo', '$pendentes', pendentes > 0 ? corPendente : null),
           ('Em aberto', formatCurrency(emAberto), emAberto > 0 ? corPendente : null),
+          ('Bloqueados por assinatura', '$bloqueados', null),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -289,12 +291,38 @@ class _ItemRecibo extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 4),
+              Text.rich(
+                TextSpan(
+                  style: pequeno,
+                  children: [
+                    TextSpan(
+                      text: 'Empresa: ${r.empresaAssinou ? 'assinou' : 'pendente'}',
+                      style: r.empresaAssinou ? const TextStyle(color: corPago) : null,
+                    ),
+                    const TextSpan(text: ' · '),
+                    TextSpan(
+                      text: 'Cliente: ${r.clienteAssinou ? 'assinou' : 'pendente'}',
+                      style: r.clienteAssinou ? const TextStyle(color: corPago) : null,
+                    ),
+                  ],
+                ),
+              ),
+              if (r.bloqueado)
+                const Text(
+                  'Bloqueado por assinatura. Abra o recibo e desmarque todas as assinaturas para editar.',
+                  style: pequeno,
+                ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Text(dataBr(dataIso(DateTime.parse(r.criadoEm).toLocal())), style: pequeno),
                   const Spacer(),
-                  OutlinedButton(onPressed: onEditar, style: botaoCompacto, child: const Text('Editar')),
+                  OutlinedButton(
+                    onPressed: r.bloqueado ? null : onEditar,
+                    style: botaoCompacto,
+                    child: const Text('Editar'),
+                  ),
                   const SizedBox(width: 8),
                   FilledButton(onPressed: onVisualizar, style: botaoCompacto, child: const Text('Visualizar')),
                 ],

@@ -4,6 +4,7 @@ import '../models/pagamento.dart';
 import '../models/recibo.dart';
 import '../shared/money.dart';
 import 'database.dart';
+import 'empresa_repo.dart';
 
 // valor_pago nunca é gravado: sempre vem da soma dos pagamentos.
 const _selectRecibos = '''
@@ -12,6 +13,8 @@ const _selectRecibos = '''
            c.telefone AS cliente_telefone, c.endereco AS cliente_endereco,
            r.descricao, r.valor_total, r.criado_em, r.nota_fiscal_emitida,
            r.parcela_artigo, r.parcela_nome_aluno, r.parcela_mes, r.parcela_ano,
+           r.status_assinatura, r.assinado_em, r.assinatura_cliente_path,
+           r.empresa_assinou, r.empresa_assinada_em,
            COALESCE((SELECT SUM(p.valor) FROM recibo_pagamentos p WHERE p.recibo_id = r.id), 0)
              AS valor_pago
       FROM recibos r
@@ -22,6 +25,11 @@ const _selectRecibos = '''
 typedef PagamentoInput = ({String data, int valor, String forma});
 
 final _formatoData = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+enum ParteAssinatura { empresa, cliente }
+
+/// Prefixo do PNG desenhado pelo cliente em media/ (fora da limpeza de imagens do EmpresaRepo).
+String prefixoAssinaturaCliente(int reciboId) => 'assinatura-cliente-$reciboId';
 
 class RecibosRepo {
   RecibosRepo(this.db);
@@ -105,8 +113,17 @@ class RecibosRepo {
       if (id == null) {
         reciboId = await txn.insert('recibos', {...valores, 'criado_em': agoraIso()});
       } else {
-        final alterados = await txn.update('recibos', valores, where: 'id = ?', whereArgs: [id]);
-        if (alterados == 0) throw DpayErro('Este recibo não foi encontrado.');
+        final atual = await txn.query(
+          'recibos',
+          columns: ['status_assinatura', 'empresa_assinou'],
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        if (atual.isEmpty) throw DpayErro('Este recibo não foi encontrado.');
+        if (atual.first['status_assinatura'] == 'ASSINADO' || atual.first['empresa_assinou'] == 1) {
+          throw DpayErro('Desmarque as assinaturas antes de alterar este recibo.');
+        }
+        await txn.update('recibos', valores, where: 'id = ?', whereArgs: [id]);
         await txn.delete('recibo_pagamentos', where: 'recibo_id = ?', whereArgs: [id]);
         reciboId = id;
       }
@@ -120,6 +137,44 @@ class RecibosRepo {
       }
       return reciboId;
     });
+  }
+
+  /// Marca ou desmarca a assinatura de uma das partes (setSignatureStatus do desktop). A data é a da
+  /// primeira marcação. [imagemCliente] é o PNG desenhado pelo cliente (nome em media/, de
+  /// EmpresaRepo.guardarImagem); desmarcar ou trocar o desenho apaga o arquivo anterior.
+  Future<void> registrarAssinatura(int id, ParteAssinatura parte, bool assinado, {String? imagemCliente}) async {
+    final midia = EmpresaRepo(db);
+    if (imagemCliente != null &&
+        (parte != ParteAssinatura.cliente || !assinado || midia.imagem(imagemCliente) == null)) {
+      throw DpayErro('O estado da assinatura é inválido.');
+    }
+    final marcado = assinado ? 1 : 0;
+    final anterior = await db.transaction((txn) async {
+      final atual = await txn.query('recibos', columns: ['assinatura_cliente_path'], where: 'id = ?', whereArgs: [id]);
+      if (atual.isEmpty) throw DpayErro('Este recibo não foi encontrado.');
+      if (parte == ParteAssinatura.empresa) {
+        await txn.rawUpdate(
+          '''UPDATE recibos
+                SET empresa_assinou = ?,
+                    empresa_assinada_em = CASE WHEN ? = 1
+                      THEN COALESCE(empresa_assinada_em, datetime('now', 'localtime')) ELSE NULL END
+              WHERE id = ?''',
+          [marcado, marcado, id],
+        );
+        return null;
+      }
+      await txn.rawUpdate(
+        '''UPDATE recibos
+              SET status_assinatura = CASE WHEN ? = 1 THEN 'ASSINADO' ELSE 'PENDENTE' END,
+                  assinado_em = CASE WHEN ? = 1
+                    THEN COALESCE(assinado_em, datetime('now', 'localtime')) ELSE NULL END,
+                  assinatura_cliente_path = ?
+            WHERE id = ?''',
+        [marcado, marcado, imagemCliente, id],
+      );
+      return atual.first['assinatura_cliente_path'] as String?;
+    });
+    if (anterior != null && anterior != imagemCliente) await midia.imagem(anterior)?.delete();
   }
 }
 

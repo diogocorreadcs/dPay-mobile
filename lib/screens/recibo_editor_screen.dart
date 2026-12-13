@@ -118,6 +118,12 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
       if (origemId != null) {
         recibo = await widget.recibos.buscar(origemId);
         if (recibo == null) throw DpayErro('Este recibo não foi encontrado.');
+        if (widget.reciboId != null && recibo.bloqueado) {
+          throw DpayErro(
+            'Este recibo possui assinatura registrada e não pode ser alterado. '
+            'Volte à visualização e desmarque todas as assinaturas registradas para editar.',
+          );
+        }
         if (widget.reciboId != null) extrato = await widget.recibos.pagamentos(origemId);
       }
       if (!mounted) return;

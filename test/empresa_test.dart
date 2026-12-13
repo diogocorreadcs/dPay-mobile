@@ -42,7 +42,7 @@ void main() {
     await ClientesRepo(v2).criar(nome: 'Ana');
     await v2.close();
 
-    db = await abrirBanco(caminho);
+    db = await abrirBanco(caminho, 3);
     expect(await db.getVersion(), 3);
     final e = await EmpresaRepo(db).obter();
     expect((e.nomeFantasia, e.cnpj, e.logo, e.nomeExibicao), ('', '', null, 'Empresa'));
@@ -145,7 +145,7 @@ void main() {
         tester,
         ReciboVisualizacaoScreen(recibos: RecibosRepo(db), clientes: ClientesRepo(db), reciboId: reciboId),
       );
-      expect(find.text('Transportes Ana'), findsOneWidget);
+      expect(find.text('Transportes Ana'), findsNWidgets(2)); // cabeçalho e bloco de assinatura
       expect(find.text('Ana Transportes LTDA'), findsOneWidget);
       expect(find.text('CNPJ: 11.222.333/0001-81'), findsOneWidget);
       expect(find.text('(11) 98765-4321'), findsOneWidget);

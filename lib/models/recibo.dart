@@ -17,6 +17,11 @@ class Recibo {
     required this.parcelaNomeAluno,
     required this.parcelaMes,
     required this.parcelaAno,
+    required this.empresaAssinou,
+    required this.empresaAssinadaEm,
+    required this.clienteAssinou,
+    required this.clienteAssinadoEm,
+    required this.assinaturaCliente,
   });
 
   final int id;
@@ -35,6 +40,15 @@ class Recibo {
   final String? parcelaNomeAluno;
   final int? parcelaMes;
   final int? parcelaAno;
+  // Assinaturas (v4). Datas em 'YYYY-MM-DD HH:MM:SS' local, como no desktop.
+  final bool empresaAssinou;
+  final String? empresaAssinadaEm;
+  final bool clienteAssinou; // status_assinatura = 'ASSINADO'
+  final String? clienteAssinadoEm;
+  final String? assinaturaCliente; // nome do PNG desenhado em media/, se houver
+
+  /// Com qualquer assinatura registrada o recibo não pode ser alterado.
+  bool get bloqueado => empresaAssinou || clienteAssinou;
 
   int get saldo => valorTotal > valorPago ? valorTotal - valorPago : 0;
   bool get quitado => saldo == 0;
@@ -62,5 +76,10 @@ class Recibo {
     parcelaNomeAluno: m['parcela_nome_aluno'] as String?,
     parcelaMes: m['parcela_mes'] as int?,
     parcelaAno: m['parcela_ano'] as int?,
+    empresaAssinou: m['empresa_assinou'] == 1,
+    empresaAssinadaEm: m['empresa_assinada_em'] as String?,
+    clienteAssinou: m['status_assinatura'] == 'ASSINADO',
+    clienteAssinadoEm: m['assinado_em'] as String?,
+    assinaturaCliente: m['assinatura_cliente_path'] as String?,
   );
 }

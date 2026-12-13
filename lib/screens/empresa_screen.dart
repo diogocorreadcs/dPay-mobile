@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -12,10 +11,8 @@ import '../db/database.dart';
 import '../db/empresa_repo.dart';
 import '../shared/validation.dart';
 import '../theme.dart';
+import '../widgets/assinatura.dart';
 import '../widgets/pagina.dart';
-
-const _larguraAssinatura = 720; // mesmo canvas do desktop (720x160)
-const _alturaAssinatura = 160;
 
 /// Aba Empresa (CompanyPage do desktop): perfil da empresa e, abaixo, backup e restauração.
 class EmpresaScreen extends StatefulWidget {
@@ -37,7 +34,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
   final _telefone = TextEditingController();
   String? _logo;
   String? _assinatura;
-  final _tracos = <List<Offset>>[]; // assinatura desenhada, em coordenadas de 0 a 1
+  final _desenho = AssinaturaDesenhada();
   bool _carregando = true;
   bool _salvando = false;
   bool _desenhando = false; // trava a rolagem enquanto o dedo está na área de desenho
@@ -57,6 +54,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     for (final c in [_nome, _razaoSocial, _cnpj, _telefone]) {
       c.dispose();
     }
+    _desenho.dispose();
     super.dispose();
   }
 
@@ -125,8 +123,8 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     try {
       // Como no desktop, a assinatura desenhada substitui a enviada ao salvar.
       var assinatura = _assinatura;
-      if (_tracos.isNotEmpty) {
-        assinatura = await _empresa.guardarImagem(prefixoAssinatura, 'png', await _assinaturaPng());
+      if (!_desenho.vazia) {
+        assinatura = await _empresa.guardarImagem(prefixoAssinatura, 'png', await _desenho.png());
       }
       await _empresa.salvar(
         nome: _nome.text,
@@ -139,8 +137,8 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
       if (!mounted) return;
       setState(() {
         _assinatura = assinatura;
-        _tracos.clear();
       });
+      _desenho.limpar();
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Perfil da empresa salvo.')));
     } catch (e) {
       if (mounted) {
@@ -153,19 +151,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
       setState(() {
         _salvando = false;
       });
-    }
-  }
-
-  Future<Uint8List> _assinaturaPng() async {
-    final gravador = ui.PictureRecorder();
-    _PinturaAssinatura(_tracos)
-        .paint(Canvas(gravador), Size(_larguraAssinatura.toDouble(), _alturaAssinatura.toDouble()));
-    final imagem = await gravador.endRecording().toImage(_larguraAssinatura, _alturaAssinatura);
-    try {
-      final dados = await imagem.toByteData(format: ui.ImageByteFormat.png);
-      return dados!.buffer.asUint8List();
-    } finally {
-      imagem.dispose();
     }
   }
 
@@ -358,48 +343,15 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
         children: [
           const Text('Desenhar assinatura', style: titulo),
           const Spacer(),
-          TextButton(
-            onPressed: () => setState(() {
-              _tracos.clear();
-            }),
-            child: const Text('Limpar'),
-          ),
+          TextButton(onPressed: _desenho.limpar, child: const Text('Limpar')),
         ],
       ),
-      AspectRatio(
-        aspectRatio: _larguraAssinatura / _alturaAssinatura,
-        child: LayoutBuilder(
-          builder: (context, area) {
-            Offset relativo(Offset o) =>
-                Offset((o.dx / area.maxWidth).clamp(0, 1), (o.dy / area.maxHeight).clamp(0, 1));
-            return Semantics(
-              label: 'Área para desenhar a assinatura da empresa',
-              child: Listener(
-                onPointerDown: (e) => setState(() {
-                  _desenhando = true;
-                  _tracos.add([relativo(e.localPosition)]);
-                }),
-                onPointerMove: (e) => setState(() {
-                  _tracos.last.add(relativo(e.localPosition));
-                }),
-                onPointerUp: (_) => setState(() {
-                  _desenhando = false;
-                }),
-                onPointerCancel: (_) => setState(() {
-                  _desenhando = false;
-                }),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: corCanvas,
-                    border: Border.all(color: corBorda),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: CustomPaint(painter: _PinturaAssinatura(_tracos), size: Size.infinite),
-                ),
-              ),
-            );
-          },
-        ),
+      AreaAssinatura(
+        assinatura: _desenho,
+        descricao: 'Área para desenhar a assinatura da empresa',
+        aoTravarRolagem: (travar) => setState(() {
+          _desenhando = travar;
+        }),
       ),
     ];
   }
@@ -456,35 +408,4 @@ class _Previa extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Traços da assinatura, guardados de 0 a 1 para desenhar em qualquer tamanho (tela ou PNG 720x160).
-class _PinturaAssinatura extends CustomPainter {
-  _PinturaAssinatura(this.tracos);
-  final List<List<Offset>> tracos;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pincel = Paint()
-      ..color = corTexto
-      ..strokeWidth = size.width * 3 / _larguraAssinatura
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    for (final traco in tracos) {
-      final pontos = [for (final o in traco) Offset(o.dx * size.width, o.dy * size.height)];
-      if (pontos.length == 1) {
-        canvas.drawPoints(ui.PointMode.points, pontos, pincel);
-        continue;
-      }
-      final caminho = Path()..moveTo(pontos.first.dx, pontos.first.dy);
-      for (final ponto in pontos.skip(1)) {
-        caminho.lineTo(ponto.dx, ponto.dy);
-      }
-      canvas.drawPath(caminho, pincel);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PinturaAssinatura antiga) => true;
 }

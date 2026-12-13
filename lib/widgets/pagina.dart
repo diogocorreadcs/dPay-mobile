@@ -44,6 +44,7 @@ class Cabecalho extends StatelessWidget {
 }
 
 /// Faixa de indicadores no topo das listas (ex.: "Clientes na lista", "Saldo em aberto").
+/// Com mais de 3, vira uma grade de 2 colunas (4 valores lado a lado não cabem num celular).
 class Indicadores extends StatelessWidget {
   const Indicadores(this.itens, {super.key});
   final List<(String rotulo, String valor, Color? cor)> itens;
@@ -58,10 +59,12 @@ class Indicadores extends StatelessWidget {
         border: Border.all(color: corBorda),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Row(
+      child: Wrap(
+        runSpacing: 10,
         children: [
           for (final (rotulo, valor, cor) in itens)
-            Expanded(
+            FractionallySizedBox(
+              widthFactor: itens.length > 3 ? 1 / 2 : 1 / itens.length,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

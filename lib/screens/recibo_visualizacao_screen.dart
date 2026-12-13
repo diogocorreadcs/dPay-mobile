@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,7 @@ import '../shared/money.dart';
 import '../shared/transport_description.dart';
 import '../shared/validation.dart';
 import '../theme.dart';
+import '../widgets/assinatura.dart';
 import '../widgets/pagina.dart';
 import 'recibo_editor_screen.dart';
 
@@ -51,6 +53,45 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
     }
   }
 
+  bool _ocupado = false;
+
+  /// Marca ou desmarca uma assinatura. Ao marcar o cliente, abre a folha para ele desenhar.
+  Future<void> _registrar(Recibo recibo, ParteAssinatura parte, bool assinado) async {
+    final avisos = ScaffoldMessenger.of(context);
+    Uint8List? png;
+    if (parte == ParteAssinatura.cliente && assinado) {
+      final escolha = await showModalBottomSheet<({Uint8List? png})>(
+        context: context,
+        isScrollControlled: true,
+        enableDrag: false, // arrastar para baixo atrapalharia o traço
+        builder: (_) => _FolhaAssinaturaCliente(nome: recibo.clienteNome),
+      );
+      if (escolha == null || !mounted) return;
+      png = escolha.png;
+    }
+    setState(() {
+      _ocupado = true;
+    });
+    try {
+      final imagem = png == null ? null : await _empresa.guardarImagem(prefixoAssinaturaCliente(recibo.id), 'png', png);
+      await widget.recibos.registrarAssinatura(recibo.id, parte, assinado, imagemCliente: imagem);
+      final quem = parte == ParteAssinatura.empresa ? 'da empresa' : 'do cliente';
+      avisos
+        ..removeCurrentSnackBar() // marcar e desmarcar em sequência: o aviso novo substitui o anterior
+        ..showSnackBar(SnackBar(content: Text('Assinatura $quem ${assinado ? 'registrada' : 'desmarcada'}.')));
+    } catch (e) {
+      avisos
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(mensagemErro(e))));
+    }
+    if (mounted) {
+      setState(() {
+        _ocupado = false;
+        _dados = _buscar();
+      });
+    }
+  }
+
   Future<void> _repetir() =>
       abrirEditorRecibo(context, recibos: widget.recibos, clientes: widget.clientes, repetirDe: widget.reciboId);
 
@@ -80,7 +121,10 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(onPressed: _editar, child: const Text('Editar recibo')),
+                      child: OutlinedButton(
+                        onPressed: recibo.bloqueado ? null : _editar,
+                        child: Text(recibo.bloqueado ? 'Bloqueado por assinatura' : 'Editar recibo'),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -89,6 +133,7 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
                   ],
                 ),
               ),
+              _assinaturas(recibo),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: _Documento(
@@ -96,6 +141,9 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
                   pagamentos: pagamentos,
                   empresa: empresa,
                   logo: _empresa.imagem(empresa.logo),
+                  // Como no desktop, a assinatura da empresa é a atual do perfil.
+                  assinaturaEmpresa: recibo.empresaAssinou ? _empresa.imagem(empresa.assinatura) : null,
+                  assinaturaCliente: recibo.clienteAssinou ? _empresa.imagem(recibo.assinaturaCliente) : null,
                 ),
               ),
             ],
@@ -104,15 +152,136 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
       ),
     );
   }
+
+  Widget _assinaturas(Recibo recibo) {
+    Widget opcao(String rotulo, ParteAssinatura parte, bool assinado, String? data) => CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      value: assinado,
+      onChanged: _ocupado ? null : (v) => _registrar(recibo, parte, v ?? false),
+      title: Text(rotulo),
+      subtitle: Text(
+        assinado ? 'Assinatura registrada${data == null ? '' : ' em ${dataBr(data.substring(0, 10))}'}' : 'Pendente',
+        style: TextStyle(color: assinado ? corPago : corTextoSecundario),
+      ),
+    );
+    // Material (e não DecoratedBox) por baixo: o toque das caixas de marcar precisa aparecer.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: corBorda),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const RotuloSecao('Assinaturas deste recibo'),
+              Text(
+                recibo.bloqueado
+                    ? 'Edição bloqueada para preservar a integridade do recibo. Desmarque todas as assinaturas '
+                          'registradas abaixo para liberar a edição.'
+                    : 'Nenhuma assinatura registrada: a edição está liberada. Ao marcar a assinatura da empresa ou '
+                          'do cliente, o recibo ficará bloqueado até desmarcar todas.',
+                style: TextStyle(color: recibo.bloqueado ? corPendente : corTextoSecundario),
+              ),
+              opcao('Empresa assinou', ParteAssinatura.empresa, recibo.empresaAssinou, recibo.empresaAssinadaEm),
+              opcao('Cliente assinou', ParteAssinatura.cliente, recibo.clienteAssinou, recibo.clienteAssinadoEm),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Folha aberta ao marcar "Cliente assinou": o cliente desenha, ou o registro é feito sem desenho.
+/// Devolve null se cancelar; senão o PNG desenhado (ou null para "Registrar sem desenho").
+class _FolhaAssinaturaCliente extends StatefulWidget {
+  const _FolhaAssinaturaCliente({required this.nome});
+  final String nome;
+
+  @override
+  State<_FolhaAssinaturaCliente> createState() => _FolhaAssinaturaClienteState();
+}
+
+class _FolhaAssinaturaClienteState extends State<_FolhaAssinaturaCliente> {
+  final _desenho = AssinaturaDesenhada();
+  bool _gerando = false;
+
+  @override
+  void dispose() {
+    _desenho.dispose();
+    super.dispose();
+  }
+
+  Future<void> _salvar() async {
+    setState(() {
+      _gerando = true;
+    });
+    final png = await _desenho.png();
+    if (mounted) Navigator.pop(context, (png: png));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const RotuloSecao('Assinatura do cliente'),
+            Text(widget.nome, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Desenhe a assinatura abaixo.', style: TextStyle(color: corTextoSecundario)),
+                ),
+                TextButton(onPressed: _desenho.limpar, child: const Text('Limpar')),
+              ],
+            ),
+            AreaAssinatura(assinatura: _desenho, descricao: 'Área para o cliente assinar'),
+            const SizedBox(height: 16),
+            ListenableBuilder(
+              listenable: _desenho,
+              builder: (context, _) => FilledButton(
+                onPressed: _desenho.vazia || _gerando ? null : _salvar,
+                child: const Text('Salvar assinatura'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _gerando ? null : () => Navigator.pop(context, (png: null)),
+              child: const Text('Registrar sem desenho'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A "folha" do recibo, na mesma ordem do PDF do desktop (skill recibo-pdf).
 class _Documento extends StatelessWidget {
-  const _Documento({required this.recibo, required this.pagamentos, required this.empresa, this.logo});
+  const _Documento({
+    required this.recibo,
+    required this.pagamentos,
+    required this.empresa,
+    this.logo,
+    this.assinaturaEmpresa,
+    this.assinaturaCliente,
+  });
   final Recibo recibo;
   final List<Pagamento> pagamentos;
   final Empresa empresa;
   final File? logo;
+  final File? assinaturaEmpresa;
+  final File? assinaturaCliente;
 
   @override
   Widget build(BuildContext context) {
@@ -212,9 +381,59 @@ class _Documento extends StatelessWidget {
                 ],
               ),
             ),
-          // Assinaturas da empresa e do cliente entram com a migração v4.
+          const SizedBox(height: 24),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _BlocoAssinatura(
+                  imagem: assinaturaEmpresa,
+                  nome: empresa.nomeExibicao,
+                  assinada: r.empresaAssinou,
+                  data: r.empresaAssinadaEm,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _BlocoAssinatura(
+                  imagem: assinaturaCliente,
+                  nome: r.clienteNome,
+                  assinada: r.clienteAssinou,
+                  data: r.clienteAssinadoEm,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Imagem, linha, nome e situação da assinatura (SignatureBlock do desktop).
+class _BlocoAssinatura extends StatelessWidget {
+  const _BlocoAssinatura({required this.imagem, required this.nome, required this.assinada, required this.data});
+  final File? imagem;
+  final String nome;
+  final bool assinada;
+  final String? data;
+
+  @override
+  Widget build(BuildContext context) {
+    const pequeno = TextStyle(color: corTextoSecundario, fontSize: 12);
+    return Column(
+      children: [
+        SizedBox(height: 56, child: imagem == null ? null : Image.file(imagem!, semanticLabel: 'Assinatura: $nome')),
+        const Divider(height: 1, color: corTexto),
+        const SizedBox(height: 4),
+        Text(
+          nome,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        Text('Assinatura ${assinada ? 'assinada' : 'pendente'}', style: pequeno),
+        if (data != null) Text('Registrada em ${dataBr(data!.substring(0, 10))}', style: pequeno),
+      ],
     );
   }
 }

@@ -72,6 +72,15 @@ const _migracoes = <List<String>>[
     )''',
     "INSERT INTO empresa (id, updated_at) VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
   ],
+  // v4: assinaturas do recibo (mesmos nomes e CHECKs do desktop). Datas em 'YYYY-MM-DD HH:MM:SS' local.
+  [
+    "ALTER TABLE recibos ADD COLUMN status_assinatura TEXT NOT NULL DEFAULT 'PENDENTE' "
+        "CHECK (status_assinatura IN ('PENDENTE', 'ASSINADO'))",
+    'ALTER TABLE recibos ADD COLUMN assinado_em TEXT',
+    'ALTER TABLE recibos ADD COLUMN assinatura_cliente_path TEXT',
+    'ALTER TABLE recibos ADD COLUMN empresa_assinou INTEGER NOT NULL DEFAULT 0 CHECK (empresa_assinou IN (0, 1))',
+    'ALTER TABLE recibos ADD COLUMN empresa_assinada_em TEXT',
+  ],
 ];
 
 /// Versão do schema deste app (o PRAGMA user_version de um banco atualizado).
