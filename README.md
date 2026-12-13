@@ -27,7 +27,7 @@ O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocor
 - **PDF do recibo:** A4 com logo, dados da empresa e do cliente, extrato e assinaturas, para compartilhar ou salvar.
 - **Clientes:** cadastro com CPF opcional validado, máscaras, resumo de recibos e saldo em aberto. A exclusão é bloqueada quando o cliente tem recibos.
 - **Relatórios:** relatório por cliente com filtros (ano da parcela, clientes, período, forma de pagamento, situação, nota fiscal e limite) e calendário de 12 meses, e **demonstrativo IRPF** anual com contratado, recebido e saldo separados por nota fiscal. Os dois saem em PDF, e o IRPF também em texto ("Copiar resumo").
-- **Empresa:** perfil com nome, razão social, CNPJ, telefone, logo e assinatura (enviada ou desenhada). Sem logo cadastrada, os PDFs usam a marca do dPay.
+- **Empresa:** perfil com nome, razão social, CNPJ, telefone, logo e assinatura (enviada ou desenhada). Sem logo cadastrada, os PDFs saem com o cabeçalho sem imagem.
 - **Backup:** exportação e restauração em `.zip` (banco e imagens), com validação completa do arquivo, cópia de segurança antes de restaurar e volta automática em caso de falha.
 
 ---
@@ -99,7 +99,7 @@ Sem o `key.properties`, o build de release usa a chave de debug (serve só para 
 | `lib/shared/` | Portes do desktop (dinheiro, validação, descrição da parcela), PDFs e verificação de atualização. |
 | `lib/screens/` e `lib/widgets/` | Telas e peças de interface compartilhadas. |
 | `test/` | Testes de regras, repositórios (SQLite em memória via `sqflite_common_ffi`), migrações, PDFs e telas. |
-| `assets/` | `dpay-logo.png` (logo padrão dos PDFs), `dpay-icon.png` (arte do ícone do app) e `banner.svg` (cabeçalho deste README). |
+| `assets/` | `dpay-icon.png` e `dpay-icon-foreground.png` (arte do ícone do app, fora do APK) e `banner.svg` (cabeçalho deste README). |
 | `docs/PLAN_DPAY.md` | Estado atual, decisões e próximas etapas. |
 | `dpay.db` | Banco SQLite na área privada do app (`getDatabasesPath()`). O backup automático do Android está desligado. |
 | `media/` | Logo e assinaturas, ao lado do banco. |

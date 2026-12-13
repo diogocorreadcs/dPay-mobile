@@ -116,8 +116,8 @@ class _Vazio extends StatelessWidget {
   }
 }
 
-/// Logo da empresa (ou a marca do dPay) para os PDFs dos relatórios.
-Future<Uint8List> _logo(RelatoriosRepo relatorios) async {
+/// Logo da empresa para os PDFs dos relatórios (nula se não houver).
+Future<Uint8List?> _logo(RelatoriosRepo relatorios) async {
   final empresa = EmpresaRepo(relatorios.db);
   return logoDoPdf(empresa, await empresa.obter());
 }

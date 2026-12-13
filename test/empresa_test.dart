@@ -8,6 +8,7 @@ import 'package:dpay_mobile/db/recibos_repo.dart';
 import 'package:dpay_mobile/screens/empresa_screen.dart';
 import 'package:dpay_mobile/screens/recibo_visualizacao_screen.dart';
 import 'package:dpay_mobile/theme.dart';
+import 'package:dpay_mobile/widgets/pdf_acoes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -33,6 +34,17 @@ void main() {
       if (db.isOpen) await db.close();
       await pasta.delete(recursive: true);
     });
+  });
+
+  test('logo dos PDFs: só a logo cadastrada da empresa, nunca a marca do dPay', () async {
+    expect(await logoDoPdf(empresa, await empresa.obter()), isNull); // sem logo cadastrada
+
+    final nome = await empresa.guardarImagem(prefixoLogo, 'png', png);
+    await empresa.salvar(nome: 'Transportes Ana', logo: nome);
+    expect(await logoDoPdf(empresa, await empresa.obter()), png);
+
+    File(p.join(empresa.pastaMidia, nome)).deleteSync(); // arquivo sumiu: sem logo, sem substituta
+    expect(await logoDoPdf(empresa, await empresa.obter()), isNull);
   });
 
   test('migração v2 -> v3 cria a empresa em branco e preserva os clientes', () async {

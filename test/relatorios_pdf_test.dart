@@ -93,7 +93,7 @@ void main() {
     expect(paginas(irpfPdf), greaterThan(1));
   });
   test('logo válida entra; inválida ou corrompida fica de fora sem quebrar os PDFs', () async {
-    final logoDpay = File('assets/dpay-logo.png').readAsBytesSync();
+    final logoDpay = File('assets/dpay-icon.png').readAsBytesSync(); // um PNG real qualquer
     final r = await relatorios.relatorioClientes(const FiltrosRelatorio(anoParcela: 2030));
     final d = await relatorios.demonstrativoIrpf(2030);
     for (final gerar in <Future<Uint8List> Function(Uint8List?)>[
