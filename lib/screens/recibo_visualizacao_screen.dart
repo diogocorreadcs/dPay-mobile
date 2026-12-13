@@ -14,8 +14,10 @@ import '../shared/money.dart';
 import '../shared/recibo_pdf.dart';
 import '../shared/transport_description.dart';
 import '../shared/validation.dart';
+import '../shared/whatsapp.dart';
 import '../theme.dart';
 import '../widgets/assinatura.dart';
+import '../widgets/links.dart';
 import '../widgets/pagina.dart';
 import '../widgets/pdf_acoes.dart';
 import 'recibo_editor_screen.dart';
@@ -107,6 +109,19 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
     );
   }
 
+  /// Resumo do recibo no WhatsApp do cliente (o PDF vai pelo "Compartilhar PDF").
+  Widget _whatsapp(Recibo r, Empresa empresa) {
+    final assinatura = empresa.nomeFantasia.isNotEmpty ? empresa.nomeFantasia : empresa.razaoSocial;
+    final link = linkWhatsApp(r.clienteTelefone, mensagemReciboWhatsApp(r, assinatura));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: OutlinedButton(
+        onPressed: link == null ? null : () => abrirLink(context, link),
+        child: Text(link == null ? 'WhatsApp: cadastre o telefone do cliente com DDD' : 'Enviar resumo no WhatsApp'),
+      ),
+    );
+  }
+
   Future<void> _repetir() =>
       abrirEditorRecibo(context, recibos: widget.recibos, clientes: widget.clientes, repetirDe: widget.reciboId);
 
@@ -157,6 +172,7 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
                   assunto: recibo.codigo,
                 ),
               ),
+              _whatsapp(recibo, empresa),
               _assinaturas(recibo),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

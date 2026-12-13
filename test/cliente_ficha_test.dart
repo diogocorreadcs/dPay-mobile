@@ -1,6 +1,8 @@
 import 'package:dpay_mobile/db/clientes_repo.dart';
 import 'package:dpay_mobile/db/recibos_repo.dart';
+import 'package:dpay_mobile/db/empresa_repo.dart';
 import 'package:dpay_mobile/screens/clientes_screen.dart';
+import 'package:dpay_mobile/screens/recibo_visualizacao_screen.dart';
 import 'package:dpay_mobile/shared/money.dart';
 import 'package:dpay_mobile/shared/whatsapp.dart';
 import 'package:dpay_mobile/theme.dart';
@@ -100,5 +102,58 @@ void main() {
       expect(botao.onPressed, isNull);
       expect(find.text('Nenhum recibo deste cliente ainda.'), findsOneWidget);
     });
+  });
+
+  testWidgets('recibo: resumo no WhatsApp do cliente com código, aluno, parcela e valores', (tester) async {
+    telaAlta(tester);
+    late Database db;
+    late RecibosRepo recibos;
+    late ClientesRepo clientes;
+    late int id;
+    await tester.runAsync(() async {
+      db = await bancoDeTeste();
+      clientes = ClientesRepo(db);
+      recibos = RecibosRepo(db);
+      await EmpresaRepo(db).salvar(nome: 'Transportes Ana');
+      final cliente = await clientes.criar(nome: 'Ana Souza', telefone: '11987654321');
+      id = await salvarRecibo(
+        recibos,
+        clienteId: cliente,
+        total: 30000,
+        aluno: 'Pedro',
+        pagamentos: [pagamento(10000)],
+      );
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final abertos = <Uri>[];
+    final original = abrirExterno;
+    abrirExterno = (link) async {
+      abertos.add(link);
+      return true;
+    };
+    addTearDown(() => abrirExterno = original);
+
+    final recibo = (await tester.runAsync(() => recibos.buscar(id)))!;
+    final mensagem = mensagemReciboWhatsApp(recibo, 'Transportes Ana');
+    expect(
+      mensagem,
+      'Olá, Ana! Segue o resumo do RECIBO 00001:\n'
+      'Aluno: Pedro · Parcela: Março de 2026\n'
+      'Total: ${formatCurrency(30000)} · Pago: ${formatCurrency(10000)} · Falta: ${formatCurrency(20000)}\n'
+      'Transportes Ana',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: dpayTema,
+        home: ReciboVisualizacaoScreen(recibos: recibos, clientes: clientes, reciboId: id),
+      ),
+    );
+    await esperarBanco(tester);
+    await tester.tap(find.text('Enviar resumo no WhatsApp'));
+    await tester.pump();
+    expect(abertos.single.host, 'wa.me');
+    expect(abertos.single.path, '/5511987654321');
+    expect(abertos.single.queryParameters['text'], mensagem);
   });
 }
