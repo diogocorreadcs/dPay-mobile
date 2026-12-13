@@ -161,6 +161,7 @@ void main() {
 
   group('tela Empresa', () {
     testWidgets('sem backup exportado, o status aparece em âmbar', (tester) async {
+      telaAlta(tester);
       final db = (await tester.runAsync(() => bancoEmArquivo('dpay.db')))!;
       await tester.pumpWidget(
         MaterialApp(

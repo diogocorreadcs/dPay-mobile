@@ -58,6 +58,20 @@ const _migracoes = <List<String>>[
     'ALTER TABLE recibos ADD COLUMN parcela_mes INTEGER CHECK (parcela_mes BETWEEN 1 AND 12)',
     'ALTER TABLE recibos ADD COLUMN parcela_ano INTEGER CHECK (parcela_ano BETWEEN 1900 AND 9999)',
   ],
+  // v3: perfil da empresa em linha única (mesmo schema do desktop). Imagens guardam só o nome do arquivo em media/.
+  [
+    '''CREATE TABLE empresa (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      nome_fantasia TEXT NOT NULL DEFAULT '',
+      razao_social TEXT NOT NULL DEFAULT '',
+      cnpj TEXT NOT NULL DEFAULT '',
+      telefone TEXT NOT NULL DEFAULT '',
+      logo_path TEXT,
+      assinatura_empresa_path TEXT,
+      updated_at TEXT NOT NULL
+    )''',
+    "INSERT INTO empresa (id, updated_at) VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+  ],
 ];
 
 /// Versão do schema deste app (o PRAGMA user_version de um banco atualizado).

@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../db/clientes_repo.dart';
 import '../db/database.dart';
+import '../db/empresa_repo.dart';
 import '../db/recibos_repo.dart';
+import '../models/empresa.dart';
 import '../models/pagamento.dart';
 import '../models/recibo.dart';
 import '../shared/money.dart';
@@ -24,10 +28,14 @@ class ReciboVisualizacaoScreen extends StatefulWidget {
 }
 
 class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
-  late Future<(Recibo?, List<Pagamento>)> _dados = _buscar();
+  late final _empresa = EmpresaRepo(widget.recibos.db);
+  late Future<(Recibo?, List<Pagamento>, Empresa)> _dados = _buscar();
 
-  Future<(Recibo?, List<Pagamento>)> _buscar() async =>
-      (await widget.recibos.buscar(widget.reciboId), await widget.recibos.pagamentos(widget.reciboId));
+  Future<(Recibo?, List<Pagamento>, Empresa)> _buscar() async => (
+    await widget.recibos.buscar(widget.reciboId),
+    await widget.recibos.pagamentos(widget.reciboId),
+    await _empresa.obter(),
+  );
 
   Future<void> _editar() async {
     final salvo = await abrirEditorRecibo(
@@ -50,14 +58,14 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(),
-      body: FutureBuilder<(Recibo?, List<Pagamento>)>(
+      body: FutureBuilder<(Recibo?, List<Pagamento>, Empresa)>(
         future: _dados,
         builder: (context, snap) {
           if (snap.hasError) {
             return Center(child: Text(mensagemErro(snap.error!), textAlign: TextAlign.center));
           }
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          final (recibo, pagamentos) = snap.data!;
+          final (recibo, pagamentos, empresa) = snap.data!;
           if (recibo == null) return const Center(child: Text('Este recibo não foi encontrado.'));
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
@@ -83,7 +91,12 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _Documento(recibo: recibo, pagamentos: pagamentos),
+                child: _Documento(
+                  recibo: recibo,
+                  pagamentos: pagamentos,
+                  empresa: empresa,
+                  logo: _empresa.imagem(empresa.logo),
+                ),
               ),
             ],
           );
@@ -95,9 +108,11 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
 
 /// A "folha" do recibo, na mesma ordem do PDF do desktop (skill recibo-pdf).
 class _Documento extends StatelessWidget {
-  const _Documento({required this.recibo, required this.pagamentos});
+  const _Documento({required this.recibo, required this.pagamentos, required this.empresa, this.logo});
   final Recibo recibo;
   final List<Pagamento> pagamentos;
+  final Empresa empresa;
+  final File? logo;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +128,26 @@ class _Documento extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Cabeçalho da empresa (logo, nome, CNPJ, telefone) entra com a tela Empresa (migração v3).
+          // Cabeçalho da empresa, como o receipt-company do desktop.
+          if (logo != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Image.file(logo!, height: 56, semanticLabel: 'Logo da empresa'),
+            ),
+          Text(empresa.nomeExibicao, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          if (empresa.razaoSocial.isNotEmpty && empresa.nomeFantasia.isNotEmpty)
+            Text(empresa.razaoSocial, style: secundario),
+          if (empresa.cnpj.isNotEmpty)
+            Text(
+              'CNPJ: ${maskCnpj(empresa.cnpj)}',
+              style: const TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
+            ),
+          if (empresa.telefone.isNotEmpty)
+            Text(
+              maskPhone(empresa.telefone),
+              style: const TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
+            ),
+          const SizedBox(height: 16),
           Row(
             children: [
               const Text('RECIBO', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 2)),

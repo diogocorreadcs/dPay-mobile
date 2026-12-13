@@ -52,6 +52,7 @@ class _InicioState extends State<_Inicio> {
         0 => RecibosScreen(recibos: recibos, clientes: clientes),
         1 => ClientesScreen(clientes: clientes, recibos: recibos),
         _ => EmpresaScreen(
+          key: ValueKey(_db), // depois de restaurar, a aba recarrega do banco novo
           db: _db,
           aoTrocarBanco: (db) => setState(() {
             _db = db;
