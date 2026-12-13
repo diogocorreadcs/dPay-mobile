@@ -179,15 +179,7 @@ pw.Widget _cabecalho(pw.ImageProvider? logo, String titulo, String periodo, Stri
           ],
         ),
       ),
-      if (logo != null) ...[
-        pw.SizedBox(width: 12),
-        pw.Container(
-          width: 120,
-          height: 48,
-          alignment: pw.Alignment.topRight,
-          child: pw.Image(logo, fit: pw.BoxFit.contain),
-        ),
-      ],
+      if (logo != null) ...[pw.SizedBox(width: 12), logoPdf(logo)],
     ],
   ),
 );

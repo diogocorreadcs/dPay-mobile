@@ -341,13 +341,8 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
       const SizedBox(height: 8),
       OutlinedButton(onPressed: () => _escolherImagem(prefixoAssinatura), child: const Text('Enviar imagem')),
       const SizedBox(height: 12),
-      Row(
-        children: [
-          const Text('Desenhar assinatura', style: titulo),
-          const Spacer(),
-          TextButton(onPressed: _desenho.limpar, child: const Text('Limpar')),
-        ],
-      ),
+      const Text('Desenhar assinatura', style: titulo),
+      AcoesAssinatura(assinatura: _desenho, descricao: 'Área para desenhar a assinatura da empresa'),
       AreaAssinatura(
         assinatura: _desenho,
         descricao: 'Área para desenhar a assinatura da empresa',

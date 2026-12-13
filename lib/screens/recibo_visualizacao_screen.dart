@@ -277,14 +277,8 @@ class _FolhaAssinaturaClienteState extends State<_FolhaAssinaturaCliente> {
           children: [
             const RotuloSecao('Assinatura do cliente'),
             Text(widget.nome, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text('Desenhe a assinatura abaixo.', style: TextStyle(color: corTextoSecundario)),
-                ),
-                TextButton(onPressed: _desenho.limpar, child: const Text('Limpar')),
-              ],
-            ),
+            const Text('Desenhe a assinatura abaixo.', style: TextStyle(color: corTextoSecundario)),
+            AcoesAssinatura(assinatura: _desenho, descricao: 'Área para o cliente assinar'),
             AreaAssinatura(assinatura: _desenho, descricao: 'Área para o cliente assinar'),
             const SizedBox(height: 16),
             ListenableBuilder(

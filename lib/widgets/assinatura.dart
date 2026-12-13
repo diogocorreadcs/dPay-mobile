@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -17,6 +17,13 @@ class AssinaturaDesenhada extends ChangeNotifier {
 
   void limpar() {
     _tracos.clear();
+    notifyListeners();
+  }
+
+  /// Remove o último traço.
+  void desfazer() {
+    if (_tracos.isEmpty) return;
+    _tracos.removeLast();
     notifyListeners();
   }
 
@@ -94,7 +101,7 @@ class _Pintura extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final pincel = Paint()
       ..color = corTexto
-      ..strokeWidth = size.width * 3 / _largura
+      ..strokeWidth = size.width * 4.5 / _largura
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
@@ -114,4 +121,70 @@ class _Pintura extends CustomPainter {
 
   @override
   bool shouldRepaint(_Pintura antiga) => antiga.assinatura != assinatura;
+}
+
+/// Desfazer, Limpar e Tela cheia, acima da área de desenho.
+class AcoesAssinatura extends StatelessWidget {
+  const AcoesAssinatura({super.key, required this.assinatura, required this.descricao});
+  final AssinaturaDesenhada assinatura;
+  final String descricao;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: assinatura,
+      builder: (context, _) => Wrap(
+        alignment: WrapAlignment.end,
+        children: [
+          TextButton(onPressed: assinatura.vazia ? null : assinatura.desfazer, child: const Text('Desfazer')),
+          TextButton(onPressed: assinatura.vazia ? null : assinatura.limpar, child: const Text('Limpar')),
+          TextButton(
+            onPressed: () => assinarEmTelaCheia(context, assinatura, descricao),
+            child: const Text('Assinar em tela cheia'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Área grande na horizontal; os traços vão para a mesma [assinatura] da tela de origem.
+Future<void> assinarEmTelaCheia(BuildContext context, AssinaturaDesenhada assinatura, String descricao) async {
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  try {
+    if (!context.mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Assinatura'),
+            actions: [
+              ListenableBuilder(
+                listenable: assinatura,
+                builder: (context, _) => Row(
+                  children: [
+                    TextButton(onPressed: assinatura.vazia ? null : assinatura.desfazer, child: const Text('Desfazer')),
+                    TextButton(onPressed: assinatura.vazia ? null : assinatura.limpar, child: const Text('Limpar')),
+                  ],
+                ),
+              ),
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Concluir')),
+            ],
+          ),
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: AreaAssinatura(assinatura: assinatura, descricao: descricao),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  } finally {
+    await SystemChrome.setPreferredOrientations([]); // volta ao padrão do app
+  }
 }

@@ -142,14 +142,7 @@ List<pw.Widget> _conteudo(
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
-              if (logo != null)
-                pw.Padding(
-                  padding: const pw.EdgeInsets.only(bottom: 9),
-                  child: pw.ConstrainedBox(
-                    constraints: const pw.BoxConstraints(maxWidth: 135, maxHeight: 58),
-                    child: pw.Image(logo, fit: pw.BoxFit.contain),
-                  ),
-                ),
+              if (logo != null) pw.Padding(padding: const pw.EdgeInsets.only(bottom: 9), child: logoPdf(logo)),
               textoPdf(empresa.nomeExibicao, tamanho: 12, negrito: true, alinhar: pw.TextAlign.right),
               if (empresa.razaoSocial.isNotEmpty && empresa.nomeFantasia.isNotEmpty)
                 apoio(empresa.razaoSocial, alinhar: pw.TextAlign.right),
@@ -283,4 +276,12 @@ pw.Widget _assinatura(pw.ImageProvider? imagem, String nome, bool assinada, Stri
     textoPdf('Assinatura ${assinada ? 'assinada' : 'pendente'}', tamanho: 8, cor: pdfSecundario),
     if (data != null) textoPdf('Registrada em ${dataBr(data.substring(0, 10))}', tamanho: 8, cor: pdfSecundario),
   ],
+);
+
+/// Caixa única da logo nos PDFs (recibo e relatórios): 150x60 pt, sem distorcer, alinhada à direita.
+pw.Widget logoPdf(pw.ImageProvider logo) => pw.Container(
+  width: 150,
+  height: 60,
+  alignment: pw.Alignment.topRight,
+  child: pw.Image(logo, fit: pw.BoxFit.contain),
 );
