@@ -81,6 +81,16 @@ const _migracoes = <List<String>>[
     'ALTER TABLE recibos ADD COLUMN empresa_assinou INTEGER NOT NULL DEFAULT 0 CHECK (empresa_assinou IN (0, 1))',
     'ALTER TABLE recibos ADD COLUMN empresa_assinada_em TEXT',
   ],
+  // v5: licença em linha única. Fica no banco para ir junto no backup (veja lib/db/licenca.dart).
+  [
+    '''CREATE TABLE licenca (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      teste_iniciado_em TEXT,
+      teste_ultimo_acesso TEXT,
+      migracao_decidida_em TEXT
+    )''',
+    'INSERT INTO licenca (id) VALUES (1)',
+  ],
 ];
 
 /// Versão do schema deste app (o PRAGMA user_version de um banco atualizado).

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'database.dart';
+import 'licenca.dart';
 
 /// Porte do backupService do desktop: `.zip` com `database/dpay.db` e `media/` (o mobile ainda não tem PDFs).
 const limiteBackupBytes = 50 * 1024 * 1024;
@@ -67,6 +68,7 @@ Future<Uint8List> gerarBackup(Database db) async {
 /// `dpay-antes-de-restaurar.zip`. Se a troca falhar, banco e imagens anteriores voltam, o erro é
 /// relançado e [atual] fica fechado: reabra com `abrirBanco(atual.path)`.
 Future<Database> restaurarBackup(Database atual, String arquivo) async {
+  exigirLicencaAtiva();
   final caminho = atual.path;
   final pasta = p.dirname(caminho);
   final midia = _pastaMidia(caminho);
@@ -79,6 +81,7 @@ Future<Database> restaurarBackup(Database atual, String arquivo) async {
     await _extrair(arquivo, dbPreparado, midiaPreparada.path);
     await validarBackup(dbPreparado);
 
+    final licencaAntes = await lerLicenca(atual);
     await atual.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
     await File(p.join(pasta, 'dpay-antes-de-restaurar.zip')).writeAsBytes(await _zipar(caminho, midia), flush: true);
     await atual.close();
@@ -100,6 +103,7 @@ Future<Database> restaurarBackup(Database atual, String arquivo) async {
       await midiaPreparada.rename(midia);
       midiaNova = true;
       final novo = await abrirBanco(caminho); // roda as migrações de um backup antigo
+      await mesclarLicenca(novo, licencaAntes); // restaurar não reinicia o prazo do teste
       await _apagar(dbAntigo);
       if (midiaMovida) await Directory(midiaAntiga).delete(recursive: true);
       return novo;

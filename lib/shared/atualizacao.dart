@@ -4,7 +4,7 @@ import 'dart:io';
 import '../db/database.dart';
 
 /// Versão instalada. Precisa acompanhar o `version:` do pubspec.yaml (um teste confere).
-const versaoApp = '1.0.1';
+const versaoApp = '1.0.2';
 
 const _repositorio = 'diogocorreadcs/dPay-mobile';
 const _erroRede = 'Não foi possível verificar atualizações. Confira a conexão e tente mais tarde.';
@@ -52,7 +52,8 @@ Release lerRelease(Map<String, dynamic> json) {
   Uri? apk;
   for (final asset in (json['assets'] as List?) ?? const []) {
     final link = linkSeguro((asset as Map)['browser_download_url'] as String?);
-    if (link != null && link.path.endsWith('.apk')) apk ??= link;
+    // A release também leva o dPay-mobile-teste.apk: a atualização oferece sempre o oficial.
+    if (link != null && link.path.endsWith('.apk') && !link.path.endsWith('-teste.apk')) apk ??= link;
   }
   final link =
       apk ?? linkSeguro(json['html_url'] as String?) ?? Uri.https('github.com', '/$_repositorio/releases/latest');

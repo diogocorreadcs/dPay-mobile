@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/empresa.dart';
 import '../shared/validation.dart';
 import 'database.dart';
+import 'licenca.dart';
 
 const limiteImagemBytes = 5 * 1024 * 1024;
 const prefixoLogo = 'logo';
@@ -37,6 +38,7 @@ class EmpresaRepo {
     String? logo,
     String? assinatura,
   }) async {
+    exigirLicencaAtiva();
     if (nome.trim().isEmpty) throw DpayErro('Informe o nome da empresa.');
     final cnpjDigitos = digitsOnly(cnpj);
     if (cnpjDigitos.isNotEmpty && !isValidCnpj(cnpjDigitos)) throw DpayErro('Informe um CNPJ válido.');
@@ -57,6 +59,7 @@ class EmpresaRepo {
 
   /// Grava a imagem em media/ e devolve o nome do arquivo. PNG, JPG ou WebP de até 5 MB.
   Future<String> guardarImagem(String prefixo, String extensao, Uint8List bytes) async {
+    exigirLicencaAtiva();
     final ext = extensao.toLowerCase();
     if (!_extensoes.contains(ext) || bytes.isEmpty || bytes.length > limiteImagemBytes) {
       throw DpayErro('Escolha uma imagem PNG, JPG ou WebP de até 5 MB.');

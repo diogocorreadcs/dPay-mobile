@@ -49,6 +49,7 @@ void main() {
       'html_url': '$_base/tag/v99.0.0',
       'assets': [
         {'browser_download_url': '$_base/download/v99.0.0/notas.txt'},
+        {'browser_download_url': '$_base/download/v99.0.0/dPay-mobile-teste.apk'},
         {'browser_download_url': '$_base/download/v99.0.0/dPay-mobile-99.0.0.apk'},
       ],
     });

@@ -5,6 +5,7 @@ import '../models/recibo.dart';
 import '../shared/money.dart';
 import 'database.dart';
 import 'empresa_repo.dart';
+import 'licenca.dart';
 
 // valor_pago nunca é gravado: sempre vem da soma dos pagamentos.
 const _selectRecibos = '''
@@ -73,6 +74,7 @@ class RecibosRepo {
     required int parcelaAno,
     required List<PagamentoInput> pagamentos,
   }) async {
+    exigirLicencaAtiva();
     final texto = descricao.trim();
     if (texto.isEmpty) throw DpayErro('A descrição do serviço é obrigatória.');
     if (texto.length > 4000) throw DpayErro('A descrição deve ter até 4.000 caracteres.');
@@ -146,6 +148,7 @@ class RecibosRepo {
   /// primeira marcação. [imagemCliente] é o PNG desenhado pelo cliente (nome em media/, de
   /// EmpresaRepo.guardarImagem); desmarcar ou trocar o desenho apaga o arquivo anterior.
   Future<void> registrarAssinatura(int id, ParteAssinatura parte, bool assinado, {String? imagemCliente}) async {
+    exigirLicencaAtiva();
     final midia = EmpresaRepo(db);
     if (imagemCliente != null &&
         (parte != ParteAssinatura.cliente || !assinado || midia.imagem(imagemCliente) == null)) {

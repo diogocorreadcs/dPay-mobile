@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../db/database.dart';
+import '../db/licenca.dart';
+import '../screens/manual_screen.dart';
 import '../shared/atualizacao.dart';
 import '../theme.dart';
 import 'pagina.dart';
@@ -88,14 +90,27 @@ class _SobreAppState extends State<SobreApp> {
         const RotuloSecao('Sobre o app'),
         const Text('dPay-mobile v$versaoApp', style: TextStyle(fontWeight: FontWeight.w600)),
         const Text(
-          'A internet só é usada aqui, para consultar a última versão publicada no GitHub.',
+          'A internet só é usada em Buscar atualizações, para consultar a última versão publicada no GitHub.',
           style: TextStyle(color: corTextoSecundario),
         ),
+        if (licencaAtual.teste)
+          Text(
+            licencaAtual.expirado
+                ? 'Versão de teste: o período terminou.'
+                : 'Versão de teste: ${licencaAtual.diasRestantes} dia(s) restante(s).',
+            style: const TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+          ),
         if (_mensagem != null) ...[
           const SizedBox(height: 8),
           Text(_mensagem!, style: TextStyle(color: _erro ? corErro : corPago)),
         ],
         const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ManualScreen())),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: const Text('Manual do usuário'),
+        ),
+        const SizedBox(height: 8),
         OutlinedButton(
           onPressed: _verificando ? null : _verificar,
           child: Text(_verificando ? 'Verificando…' : 'Buscar atualizações'),

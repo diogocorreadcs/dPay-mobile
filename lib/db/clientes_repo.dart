@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/cliente.dart';
 import '../shared/validation.dart';
 import 'database.dart';
+import 'licenca.dart';
 
 const _selectClientes = '''
   SELECT c.*,
@@ -38,6 +39,7 @@ class ClientesRepo {
   }
 
   Future<int> criar({required String nome, String cpf = '', String telefone = '', String endereco = ''}) async {
+    exigirLicencaAtiva();
     final valores = _validar(nome, cpf, telefone, endereco);
     final agora = agoraIso();
     return db.insert('clientes', {...valores, 'created_at': agora, 'updated_at': agora});
@@ -50,6 +52,7 @@ class ClientesRepo {
     String telefone = '',
     String endereco = '',
   }) async {
+    exigirLicencaAtiva();
     final valores = _validar(nome, cpf, telefone, endereco);
     final alterados = await db.update(
       'clientes',
@@ -61,7 +64,12 @@ class ClientesRepo {
   }
 
   /// Só exclui cliente sem recibos: o histórico financeiro é preservado.
-  Future<void> excluir(int id) => db.transaction((txn) async {
+  Future<void> excluir(int id) async {
+    exigirLicencaAtiva();
+    await _excluir(id);
+  }
+
+  Future<void> _excluir(int id) => db.transaction((txn) async {
     final vinculados = Sqflite.firstIntValue(
       await txn.rawQuery('SELECT COUNT(*) FROM recibos WHERE cliente_id = ?', [id]),
     );

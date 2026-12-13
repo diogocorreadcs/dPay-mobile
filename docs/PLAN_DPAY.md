@@ -4,7 +4,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 
 ## Estado atual (13/12/2026)
 
-**v1.0.1** (`version: 1.0.1+2`, `versaoApp` em `lib/shared/atualizacao.dart`). `flutter analyze` limpo, **99 testes** passando e APK de debug compilando. Schema na **v4**.
+**v1.0.2** (`version: 1.0.2+3`, `versaoApp` em `lib/shared/atualizacao.dart`). `flutter analyze` limpo, **112 testes** passando e APK de debug compilando. Schema na **v5**.
 
 | Bloco | Conteúdo | Situação |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 | Etapa H2 · PDF dos relatórios | `lib/shared/relatorios_pdf.dart`: `gerarRelatorioClientesPdf` (A4 retrato: totais com e sem NF, legenda, calendário de 12 meses com cor e situação escrita, recibos e pagamentos filtrados) e `gerarDemonstrativoIrpfPdf` (A4 paisagem: resumo, tabela mensal com total e detalhamento de 8 colunas), margem de 15 mm, `latin1Seguro` e as peças do PDF do recibo; nomes `relatorio_clientes_<carimbo>.pdf` e `demonstrativo_irpf_<ano>_<carimbo>.pdf`. `BotoesPdf` e `compartilharOuSalvarPdf` (`lib/widgets/pdf_acoes.dart`) usados nas duas visões de Relatórios e na visualização do recibo | concluído |
 | v1.0.0 · Lançamento | Licença MIT, `assets/banner.svg` e README; ícone do app com a marca (`flutter_launcher_icons` só em dev, ícone adaptativo e monocromático); logo da empresa nos PDFs dos relatórios; "Buscar atualizações" na aba Empresa (release `latest` do GitHub pelo `HttpClient`, links aceitos só do próprio repositório, APK aberto no navegador com `url_launcher`; permissão INTERNET só para isso); assinatura de release por `android/key.properties` (fora do Git) | concluído |
 | v1.0.1 · Melhorias | PDFs só com a logo da empresa (caixa única 150x60); relatório **por aluno** e filtros de clientes e alunos combinados (a seleção ganha do limite); ficha do cliente com histórico, Novo recibo e WhatsApp; resumo do recibo pelo WhatsApp; lista de recibos com filtro de cliente, aluno e Em aberto; lembrete de backup após 30 dias; assinatura em tela cheia na horizontal com Desfazer | concluído |
+| v1.0.2 · Teste e manual | Migração **v5** (`licenca`, linha única: início e último acesso do teste, escolha de migração). Build de teste por `--dart-define=DPAY_TESTE=true` (`dPay-mobile-teste.apk`): 7 dias, `exigirLicencaAtiva()` nas escritas dos repositórios e na restauração, aviso no topo das abas; licença mesclada ao restaurar (início mais antigo, último acesso mais recente); versão oficial por cima pergunta manter ou recomeçar do zero (`lib/db/licenca.dart`). Manual do usuário em PDF gerado pelo app (`lib/shared/manual_pdf.dart`) e visualizador com `PdfRenderer` nativo via `MethodChannel('dpay/pdf')` em `MainActivity.kt`, `PageView` e `InteractiveViewer` (`lib/screens/manual_screen.dart`). "Buscar atualizações" ignora o `-teste.apk` da release | concluído |
 
 Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e quebrava o filtro e as recargas no modo debug. A regra agora é usar callback com chaves (veja `CLAUDE.md`).
 
@@ -40,6 +41,8 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 - **Assinatura em tela cheia sem pacote:** `SystemChrome.setPreferredOrientations` deixa na horizontal e volta ao padrão ao fechar; o PNG continua 720x160.
 - **PDFs só com a logo da empresa:** sem logo cadastrada (ou com o arquivo sumido ou inválido), o cabeçalho sai sem imagem. Diferente do desktop, a marca do dPay nunca entra como substituta.
 - **Pacotes novos só na etapa que exige**, avaliados caso a caso antes de instalar.
+- **Teste sem servidor:** o prazo fica no banco e no backup; não há trava que sobreviva a desinstalar sem backup (decisão de 13/12/2026). Teste e oficial com o mesmo `applicationId` e a mesma chave.
+- **Visualizador de PDF sem pacote:** `PdfRenderer` do Android por `MethodChannel`.
 - Migrações: acrescentar a próxima versão na lista `_migracoes` de `database.dart`; nunca editar uma versão já instalada. Cada migração ganha um teste que parte da versão anterior.
 
 ## Próximas etapas (em ordem)

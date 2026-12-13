@@ -60,3 +60,7 @@ desktop.ini
 
 # Grafo local do CodeGraph
 .codegraph/
+
+# Artefatos de release (APKs e manual são anexados à release do GitHub, não ao Git)
+*.apk
+*.aab

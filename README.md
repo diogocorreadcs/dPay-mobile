@@ -70,6 +70,28 @@ flutter build apk --release --target-platform android-arm,android-arm64
 # build\app\outputs\flutter-apk\app-release.apk (publicado como dPay-mobile-<versão>.apk)
 ```
 
+#### Versão de teste (7 dias)
+
+O mesmo app, compilado com `DPAY_TESTE=true`, e publicado como `dPay-mobile-teste.apk`:
+
+```powershell
+flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=DPAY_TESTE=true
+Copy-Item build\app\outputs\flutter-apk\app-release.apk build\dPay-mobile-teste.apk
+```
+
+- O prazo conta da primeira abertura e fica na tabela `licenca` do banco (v5). Por isso vai junto no backup, e restaurar não reinicia o prazo. Atrasar o relógio também não devolve dias.
+- Vencido o prazo, um aviso aparece no topo de todas as abas e as alterações são recusadas. Consultar, gerar PDFs, usar o WhatsApp e exportar o backup continuam liberados.
+- A versão oficial tem o mesmo `applicationId` e a mesma chave e é instalada por cima da de teste. Na primeira abertura, ela pergunta se mantém os dados do teste ou se recomeça do zero (antes de apagar, guarda uma cópia em `dpay-antes-de-recomecar.zip`).
+- **Limite:** sem servidor, desinstalar e reinstalar sem restaurar o backup recomeça o teste, só que sem nenhum dado.
+
+#### Manual do usuário
+
+O manual é gerado pelo próprio app (`lib/shared/manual_pdf.dart`) e aberto em **Empresa > Sobre o app > Manual do usuário**, pelo `PdfRenderer` do Android, com páginas e zoom. Para gerar o arquivo e distribuir:
+
+```powershell
+$env:DPAY_MANUAL_SAIDA = "$PWD\build\manual.pdf"; flutter test test/manual_test.dart
+```
+
 Sem o `key.properties`, o build de release usa a chave de debug (serve só para testes). Toda versão publicada precisa ser assinada com a **mesma** chave, ou o Android recusa a atualização.
 
 ---
