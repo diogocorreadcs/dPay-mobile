@@ -8,10 +8,12 @@ import '../models/cliente.dart';
 import '../models/pagamento.dart';
 import '../models/relatorio.dart';
 import '../shared/money.dart';
+import '../shared/relatorios_pdf.dart';
 import '../shared/transport_description.dart';
 import '../shared/validation.dart';
 import '../theme.dart';
 import '../widgets/pagina.dart';
+import '../widgets/pdf_acoes.dart';
 
 /// Aba Relatórios: relatório por cliente (CustomerReportPage) e demonstrativo IRPF (IncomeTaxPage).
 class RelatoriosScreen extends StatefulWidget {
@@ -154,25 +156,6 @@ class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
     if (novos != null && mounted) _aplicar(novos);
   }
 
-  /// As duas linhas de "report-print-title" do desktop.
-  List<String> _descricaoFiltros() {
-    final f = _filtros;
-    String data(String? d) => d == null ? '…' : dataBr(d);
-    return [
-      f.dataInicio == null && f.dataFim == null
-          ? 'Pagamentos: todo o histórico'
-          : 'Pagamentos: ${data(f.dataInicio)} a ${data(f.dataFim)}',
-      [
-        'Ano da parcela: ${f.anoParcela}',
-        f.clienteIds.isEmpty ? 'Todos os clientes' : '${f.clienteIds.length} cliente(s) selecionado(s)',
-        if (f.limiteClientes != null) 'Top ${f.limiteClientes} por valor pago',
-        'Forma: ${f.forma}',
-        'Situação: ${situacoesRelatorio[f.situacao]}',
-        'Nota fiscal: ${notasFiscaisRelatorio[f.notaFiscal]}',
-      ].join(' · '),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -215,27 +198,37 @@ class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Text(_descricaoFiltros().join('\n'), style: _pequeno),
+          child: Text(
+            '${_filtros.descricaoPeriodo}\nAno da parcela: ${_filtros.anoParcela} · ${_filtros.descricaoFiltros}',
+            style: _pequeno,
+          ),
         ),
         FutureBuilder<RelatorioClientes>(
           future: _relatorio,
           builder: (context, snap) {
-            if (snap.hasError) return _erro(snap.error!);
-            if (snap.connectionState != ConnectionState.done) return _carregando();
-            final r = snap.data!;
-            if (r.grupos.isEmpty) {
-              return const _Vazio(
-                'Nenhum recibo corresponde aos filtros',
-                'Altere o período, a forma de pagamento ou a situação.',
-              );
-            }
+            final r = snap.connectionState == ConnectionState.done ? snap.data : null;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _ResumoNf('Total contratado', r.contratado),
-                _ResumoNf('Pago no período', r.pagoNoPeriodo),
-                _ResumoNf('Em aberto', r.emAberto, pendente: true),
-                for (final g in r.grupos) _GrupoDoCliente(g, ano: r.filtros.anoParcela),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: BotoesPdf(
+                    gerar: r == null ? null : () => gerarRelatorioClientesPdf(r),
+                    nome: () => nomeArquivoRelatorioClientes(DateTime.now()),
+                    titulo: 'Salvar PDF do relatório',
+                  ),
+                ),
+                if (snap.hasError)
+                  _erro(snap.error!)
+                else if (r == null)
+                  _carregando()
+                else if (r.grupos.isEmpty)
+                  const _Vazio(
+                    'Nenhum recibo corresponde aos filtros',
+                    'Altere o período, a forma de pagamento ou a situação.',
+                  )
+                else
+                  ..._resultado(r),
               ],
             );
           },
@@ -243,6 +236,13 @@ class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
       ],
     );
   }
+
+  List<Widget> _resultado(RelatorioClientes r) => [
+    _ResumoNf('Total contratado', r.contratado),
+    _ResumoNf('Pago no período', r.pagoNoPeriodo),
+    _ResumoNf('Em aberto', r.emAberto, pendente: true),
+    for (final g in r.grupos) _GrupoDoCliente(g, ano: r.filtros.anoParcela),
+  ];
 }
 
 FiltrosRelatorio _comAno(FiltrosRelatorio f, int ano) => FiltrosRelatorio(
@@ -695,6 +695,14 @@ class _DemonstrativoIrpfState extends State<_DemonstrativoIrpf> {
                   const SizedBox(width: 8),
                   OutlinedButton(onPressed: d == null ? null : () => _copiar(d), child: const Text('Copiar resumo')),
                 ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: BotoesPdf(
+                gerar: d == null ? null : () => gerarDemonstrativoIrpfPdf(d),
+                nome: () => nomeArquivoIrpf(_ano, DateTime.now()),
+                titulo: 'Salvar PDF do demonstrativo',
               ),
             ),
             if (snap.hasError) _erro(snap.error!) else if (d == null) _carregando() else ..._conteudo(d),

@@ -12,19 +12,29 @@ import 'transport_description.dart';
 import 'validation.dart';
 
 // Paleta do renderHtml do receiptPdfService do desktop.
-const _texto = PdfColor.fromInt(0xFF13221B);
-const _secundario = PdfColor.fromInt(0xFF4B6156);
-const _pago = PdfColor.fromInt(0xFF146B43);
-const _pendente = PdfColor.fromInt(0xFF8A5600);
-const _pendenteFundo = PdfColor.fromInt(0xFFFEF3C7);
-const _borda = PdfColor.fromInt(0xFFDCE5DF);
-const _linhaTabela = PdfColor.fromInt(0xFFE8EEE9);
-const _fundoTabela = PdfColor.fromInt(0xFFF6F9F7);
+const pdfTexto = PdfColor.fromInt(0xFF13221B);
+const pdfSecundario = PdfColor.fromInt(0xFF4B6156);
+const pdfPago = PdfColor.fromInt(0xFF146B43);
+const pdfPendente = PdfColor.fromInt(0xFF8A5600);
+const pdfPendenteFundo = PdfColor.fromInt(0xFFFEF3C7);
+const pdfBorda = PdfColor.fromInt(0xFFDCE5DF);
+const pdfLinhaTabela = PdfColor.fromInt(0xFFE8EEE9);
+const pdfFundoTabela = PdfColor.fromInt(0xFFF6F9F7);
 const _linhaAssinatura = PdfColor.fromInt(0xFF83948A);
 
 /// A Helvetica padrão do PDF (sem fonte embutida no APK) só tem o Latin-1, que cobre os acentos do
 /// português. O que passar disso (emoji, "—", letras de outros alfabetos) vira "?".
 String latin1Seguro(String texto) => String.fromCharCodes(texto.runes.map((r) => r <= 0xFF ? r : 0x3F));
+
+/// `AAAAMMDDHHmmss`, o timestamp() dos nomes de arquivo do desktop.
+String carimboArquivo(DateTime agora) => [
+  agora.year,
+  agora.month,
+  agora.day,
+  agora.hour,
+  agora.minute,
+  agora.second,
+].map((n) => n.toString().padLeft(2, '0')).join();
 
 /// `recibo_<cliente>_<AAAAMMDDHHmmss>.pdf`, como o createFileName do desktop.
 String nomeArquivoPdf(String cliente, DateTime agora) {
@@ -36,15 +46,7 @@ String nomeArquivoPdf(String cliente, DateTime agora) {
   var nome = semAcento.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
   if (nome.length > 60) nome = nome.substring(0, 60);
   if (nome.isEmpty) nome = 'cliente';
-  final carimbo = [
-    agora.year,
-    agora.month,
-    agora.day,
-    agora.hour,
-    agora.minute,
-    agora.second,
-  ].map((n) => n.toString().padLeft(2, '0')).join();
-  return 'recibo_${nome}_$carimbo.pdf';
+  return 'recibo_${nome}_${carimboArquivo(agora)}.pdf';
 }
 
 /// PDF A4 do recibo, na ordem do renderHtml do desktop. As imagens são opcionais: a que não puder
@@ -87,12 +89,18 @@ Future<Uint8List> gerarReciboPdf({
   }
 }
 
-pw.Widget _t(String texto, {double tamanho = 11, PdfColor cor = _texto, bool negrito = false, pw.TextAlign? alinhar}) =>
-    pw.Text(
-      latin1Seguro(texto),
-      textAlign: alinhar,
-      style: pw.TextStyle(fontSize: tamanho, color: cor, fontWeight: negrito ? pw.FontWeight.bold : null),
-    );
+/// Texto do PDF, sempre passado por [latin1Seguro].
+pw.Widget textoPdf(
+  String texto, {
+  double tamanho = 11,
+  PdfColor cor = pdfTexto,
+  bool negrito = false,
+  pw.TextAlign? alinhar,
+}) => pw.Text(
+  latin1Seguro(texto),
+  textAlign: alinhar,
+  style: pw.TextStyle(fontSize: tamanho, color: cor, fontWeight: negrito ? pw.FontWeight.bold : null),
+);
 
 List<pw.Widget> _conteudo(
   Recibo r,
@@ -104,7 +112,7 @@ List<pw.Widget> _conteudo(
 ) {
   pw.Widget apoio(String texto, {pw.TextAlign? alinhar}) => pw.Padding(
     padding: const pw.EdgeInsets.only(top: 4),
-    child: _t(texto, tamanho: 9, cor: _secundario, alinhar: alinhar),
+    child: textoPdf(texto, tamanho: 9, cor: pdfSecundario, alinhar: alinhar),
   );
 
   return [
@@ -115,9 +123,9 @@ List<pw.Widget> _conteudo(
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              _t('RECIBO PARA', tamanho: 8, cor: _secundario, negrito: true),
+              textoPdf('RECIBO PARA', tamanho: 8, cor: pdfSecundario, negrito: true),
               pw.SizedBox(height: 8),
-              _t(r.clienteNome, tamanho: 19, negrito: true),
+              textoPdf(r.clienteNome, tamanho: 19, negrito: true),
               if (r.clienteCpf.isNotEmpty) apoio('CPF: ${maskCpf(r.clienteCpf)}'),
               if (r.clienteTelefone.isNotEmpty) apoio(maskPhone(r.clienteTelefone)),
               if (r.clienteEndereco.isNotEmpty) apoio(r.clienteEndereco),
@@ -137,7 +145,7 @@ List<pw.Widget> _conteudo(
                     child: pw.Image(logo, fit: pw.BoxFit.contain),
                   ),
                 ),
-              _t(empresa.nomeExibicao, tamanho: 12, negrito: true, alinhar: pw.TextAlign.right),
+              textoPdf(empresa.nomeExibicao, tamanho: 12, negrito: true, alinhar: pw.TextAlign.right),
               if (empresa.razaoSocial.isNotEmpty && empresa.nomeFantasia.isNotEmpty)
                 apoio(empresa.razaoSocial, alinhar: pw.TextAlign.right),
               if (empresa.cnpj.isNotEmpty) apoio('CNPJ: ${maskCnpj(empresa.cnpj)}'),
@@ -158,11 +166,11 @@ List<pw.Widget> _conteudo(
       ],
     ),
     pw.SizedBox(height: 10),
-    _t(
+    textoPdf(
       'Situação financeira: ${r.quitado ? 'Quitado' : 'Saldo pendente'}',
       tamanho: 9,
       negrito: true,
-      cor: r.quitado ? _pago : _pendente,
+      cor: r.quitado ? pdfPago : pdfPendente,
     ),
     apoio('Nota fiscal: ${r.notaFiscal ? 'Emitida' : 'Não emitida'}'),
     if (r.parcela != null) apoio('Parcela: ${r.parcela}'),
@@ -171,13 +179,13 @@ List<pw.Widget> _conteudo(
       child: apoio('Criado em ${dataPorExtenso(DateTime.parse(r.criadoEm).toLocal())}'),
     ),
     pw.SizedBox(height: 19),
-    _t('Extrato de pagamentos', negrito: true),
+    textoPdf('Extrato de pagamentos', negrito: true),
     pw.SizedBox(height: 9),
     _extrato(pagamentos),
     pw.SizedBox(height: 19),
-    _t('Descrição', negrito: true),
+    textoPdf('Descrição', negrito: true),
     pw.SizedBox(height: 9),
-    _t(r.descricao),
+    textoPdf(r.descricao),
     pw.SizedBox(height: 27),
     pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.end,
@@ -193,16 +201,16 @@ List<pw.Widget> _conteudo(
 pw.Widget _valor(String rotulo, int centavos, {bool pendente = false}) => pw.Container(
   padding: const pw.EdgeInsets.all(10),
   decoration: pw.BoxDecoration(
-    color: pendente ? _pendenteFundo : null,
-    border: pw.Border.all(color: _borda),
+    color: pendente ? pdfPendenteFundo : null,
+    border: pw.Border.all(color: pdfBorda),
     borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
   ),
   child: pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
-      _t(rotulo, tamanho: 8, cor: _secundario),
+      textoPdf(rotulo, tamanho: 8, cor: pdfSecundario),
       pw.SizedBox(height: 6),
-      _t(formatCurrency(centavos), tamanho: 13, negrito: true, cor: pendente ? _pendente : _texto),
+      textoPdf(formatCurrency(centavos), tamanho: 13, negrito: true, cor: pendente ? pdfPendente : pdfTexto),
     ],
   ),
 );
@@ -210,13 +218,13 @@ pw.Widget _valor(String rotulo, int centavos, {bool pendente = false}) => pw.Con
 pw.Widget _extrato(List<Pagamento> pagamentos) {
   pw.Widget celula(String texto, {bool cabecalho = false}) => pw.Padding(
     padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-    child: _t(texto, tamanho: cabecalho ? 8 : 9, cor: cabecalho ? _secundario : _texto, negrito: cabecalho),
+    child: textoPdf(texto, tamanho: cabecalho ? 8 : 9, cor: cabecalho ? pdfSecundario : pdfTexto, negrito: cabecalho),
   );
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
       pw.Table(
-        border: const pw.TableBorder(horizontalInside: pw.BorderSide(color: _linhaTabela)),
+        border: const pw.TableBorder(horizontalInside: pw.BorderSide(color: pdfLinhaTabela)),
         columnWidths: const {
           0: pw.FixedColumnWidth(28),
           1: pw.FlexColumnWidth(2),
@@ -225,7 +233,7 @@ pw.Widget _extrato(List<Pagamento> pagamentos) {
         },
         children: [
           pw.TableRow(
-            decoration: const pw.BoxDecoration(color: _fundoTabela),
+            decoration: const pw.BoxDecoration(color: pdfFundoTabela),
             children: [
               for (final t in ['#', 'Data do pagamento', 'Valor', 'Forma de pagamento']) celula(t, cabecalho: true),
             ],
@@ -246,7 +254,7 @@ pw.Widget _extrato(List<Pagamento> pagamentos) {
           padding: const pw.EdgeInsets.all(8),
           child: pw.Text(
             'Nenhum pagamento discriminado.',
-            style: pw.TextStyle(fontSize: 9, color: _secundario, fontStyle: pw.FontStyle.italic),
+            style: pw.TextStyle(fontSize: 9, color: pdfSecundario, fontStyle: pw.FontStyle.italic),
           ),
         ),
     ],
@@ -265,9 +273,9 @@ pw.Widget _assinatura(pw.ImageProvider? imagem, String nome, bool assinada, Stri
       ),
     pw.Container(height: 1, color: _linhaAssinatura),
     pw.SizedBox(height: 7),
-    _t(nome, tamanho: 9, negrito: true),
+    textoPdf(nome, tamanho: 9, negrito: true),
     pw.SizedBox(height: 3),
-    _t('Assinatura ${assinada ? 'assinada' : 'pendente'}', tamanho: 8, cor: _secundario),
-    if (data != null) _t('Registrada em ${dataBr(data.substring(0, 10))}', tamanho: 8, cor: _secundario),
+    textoPdf('Assinatura ${assinada ? 'assinada' : 'pendente'}', tamanho: 8, cor: pdfSecundario),
+    if (data != null) textoPdf('Registrada em ${dataBr(data.substring(0, 10))}', tamanho: 8, cor: pdfSecundario),
   ],
 );

@@ -1,3 +1,4 @@
+import '../db/database.dart';
 import '../shared/money.dart';
 import '../shared/transport_description.dart';
 import '../shared/validation.dart';
@@ -108,6 +109,23 @@ class FiltrosRelatorio {
   final String forma; // 'Todas' ou uma de formasPagamento
   final String situacao; // chave de situacoesRelatorio
   final String notaFiscal; // chave de notasFiscaisRelatorio
+
+  /// Período dos pagamentos, como a linha "Pagamentos: …" do desktop.
+  String get descricaoPeriodo {
+    String data(String? d) => d == null ? '…' : dataBr(d);
+    return dataInicio == null && dataFim == null
+        ? 'Pagamentos: todo o histórico'
+        : 'Pagamentos: ${data(dataInicio)} a ${data(dataFim)}';
+  }
+
+  /// O resumo dos filtros, igual na tela e no PDF.
+  String get descricaoFiltros => [
+    clienteIds.isEmpty ? 'Todos os clientes' : '${clienteIds.length} cliente(s) selecionado(s)',
+    if (limiteClientes != null) 'Top $limiteClientes por valor pago',
+    'Forma: $forma',
+    'Situação: ${situacoesRelatorio[situacao]}',
+    'Nota fiscal: ${notasFiscaisRelatorio[notaFiscal]}',
+  ].join(' · ');
 
   /// Filtros além do ano da parcela, para o botão "Filtros (n)".
   int get ativos => [

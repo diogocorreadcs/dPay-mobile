@@ -4,7 +4,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 
 ## Estado atual (13/12/2026)
 
-`flutter analyze` limpo, **75 testes** passando e APK de debug compilando. Schema na **v4**.
+`flutter analyze` limpo, **80 testes** passando e APK de debug compilando. Schema na **v4**.
 
 | Bloco | Conteúdo | Situação |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 | Etapa F · Assinaturas | Migração **v4** (`status_assinatura`, `assinado_em`, `assinatura_cliente_path`, `empresa_assinou`, `empresa_assinada_em`); `RecibosRepo.registrarAssinatura` e trava no `salvar` ("Desmarque as assinaturas antes de alterar este recibo."); seção "Assinaturas deste recibo" na visualização, com folha para o cliente desenhar (`Limpar`, `Registrar sem desenho`, `Salvar assinatura`; PNG em `media/assinatura-cliente-<id>-*.png`, apagado ao desmarcar); blocos de assinatura no documento; lista com situação das assinaturas, Editar desativado e indicador "Bloqueados por assinatura" (grade 2×2, **sem filtro**, como no desktop); editor recusa recibo assinado; `AreaAssinatura` compartilhada em `lib/widgets/assinatura.dart` | concluído |
 | Etapa G · PDF | `pdf` + `share_plus`. `gerarReciboPdf` (`lib/shared/recibo_pdf.dart`): A4, margem de 15 mm, layout do `renderHtml` do desktop, Helvetica padrão com `latin1Seguro` (fora do Latin-1 vira "?"), imagem ilegível fica de fora. Gerado na hora, sem `pdf_path` e sem migração v5: "Compartilhar PDF" (menu do Android) e "Salvar PDF" (`file_picker`), nome `recibo_<cliente>_<AAAAMMDDHHmmss>.pdf` | concluído |
 | Etapa H1 · Relatórios | `RelatoriosRepo` (`lib/db/relatorios_repo.dart`), portes do `customerReportRepository` e do `annualTaxRepository` sem o valor pago sem extrato: uma consulta com `LEFT JOIN` nos pagamentos e agrupamento em Dart; `criado_em` convertido de UTC para hora local; recibo sem parcela usa o mês e o ano da emissão. Aba **Relatórios** (4ª) com "Por cliente" (ano da parcela, folha "Filtros (n)" com clientes, período, forma, situação, nota fiscal e limite; totais com e sem NF; calendário de 12 meses; recibos com pagamentos filtrados) e "IRPF" (ano-calendário, resumo, recebimentos por mês, detalhamento por cliente, "Copiar resumo" via `Clipboard`) | concluído |
+| Etapa H2 · PDF dos relatórios | `lib/shared/relatorios_pdf.dart`: `gerarRelatorioClientesPdf` (A4 retrato: totais com e sem NF, legenda, calendário de 12 meses com cor e situação escrita, recibos e pagamentos filtrados) e `gerarDemonstrativoIrpfPdf` (A4 paisagem: resumo, tabela mensal com total e detalhamento de 8 colunas), margem de 15 mm, `latin1Seguro` e as peças do PDF do recibo; nomes `relatorio_clientes_<carimbo>.pdf` e `demonstrativo_irpf_<ano>_<carimbo>.pdf`. `BotoesPdf` e `compartilharOuSalvarPdf` (`lib/widgets/pdf_acoes.dart`) usados nas duas visões de Relatórios e na visualização do recibo | concluído |
 
 Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e quebrava o filtro e as recargas no modo debug. A regra agora é usar callback com chaves (veja `CLAUDE.md`).
 
@@ -36,8 +37,7 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 
 ## Próximas etapas (em ordem)
 
-1. **PDF dos relatórios (Etapa H2):** "Salvar em PDF" e "Compartilhar PDF" do relatório por cliente (com calendário) e do demonstrativo IRPF, como o `pdfExportService` do desktop, reaproveitando `pdf`, `share_plus` e `file_picker` (sem pacote novo).
-2. **Ações extras, caso a caso:** WhatsApp do cliente (`toWhatsAppPhoneNumber` já existe; avaliar `url_launcher`) e um atalho para o relatório do cliente.
+1. **Ações extras, caso a caso:** WhatsApp do cliente (`toWhatsAppPhoneNumber` já existe; avaliar `url_launcher`) e um atalho para o relatório do cliente.
 
 ## Ressalvas conhecidas
 
