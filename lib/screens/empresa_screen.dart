@@ -193,8 +193,9 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     final agora = DateTime.now();
     final hora = [agora.hour, agora.minute, agora.second].map((n) => n.toString().padLeft(2, '0')).join();
     final destino = await FilePicker.saveFile(
-      fileName: 'dPay-backup-${dataIso(agora)}-$hora.db',
+      fileName: 'dPay-backup-${dataIso(agora)}-$hora.zip',
       bytes: bytes,
+      mimeType: 'application/zip',
       dialogTitle: 'Exportar backup dPay',
     );
     if (destino == null) return null;
@@ -222,7 +223,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     if (arquivo == null) return null;
 
     final db = widget.db;
-    final copia = File(p.join(p.dirname(db.path), 'dpay-restauracao.db'));
+    final copia = File(p.join(p.dirname(db.path), 'dpay-restauracao.tmp'));
     try {
       if ((arquivo.lengthSync() ?? 0) > limiteBackupBytes) throw DpayErro('O backup excede o limite de 50 MB.');
       final saida = copia.openWrite();
@@ -275,7 +276,10 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
             _Superficie(
               children: [
                 const RotuloSecao('Backup e restauração'),
-                const Text('O arquivo inclui o banco de dados.', style: TextStyle(color: corTextoSecundario)),
+                const Text(
+                  'O arquivo inclui o banco de dados e as imagens da empresa.',
+                  style: TextStyle(color: corTextoSecundario),
+                ),
                 const SizedBox(height: 8),
                 FutureBuilder(future: _ultimo, builder: (context, snap) => _status(snap)),
                 const SizedBox(height: 16),

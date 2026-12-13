@@ -2,17 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'database.dart';
 
-/// Porte do backupService do desktop, só com o .db (o mobile ainda não tem imagens nem PDFs).
+/// Porte do backupService do desktop: `.zip` com `database/dpay.db` e `media/` (o mobile ainda não tem PDFs).
 const limiteBackupBytes = 50 * 1024 * 1024;
 const _tabelasObrigatorias = ['clientes', 'recibos', 'recibo_pagamentos'];
 const _incompativel = 'O arquivo selecionado não contém um banco dPay compatível.';
 const _integridade = 'O banco do backup não passou na verificação de integridade.';
 const _excedeLimite = 'O backup excede o limite de 50 MB.';
+const _caminhoInvalido = 'O backup contém um caminho de arquivo inválido.';
+const _cabecalhoSqlite = 'SQLite format 3\u0000';
 
 /// As verificações antes de exportar ou restaurar: tamanho e cabeçalho, abertura somente leitura,
 /// integridade, tabelas, versão do schema e chaves estrangeiras. Lança [DpayErro].
@@ -21,7 +24,7 @@ Future<void> validarBackup(String caminho) async {
   final tamanho = await arquivo.length();
   if (tamanho > limiteBackupBytes) throw DpayErro(_excedeLimite);
   final cabecalho = await arquivo.openRead(0, 16).expand((b) => b).toList();
-  if (String.fromCharCodes(cabecalho) != 'SQLite format 3\u0000') throw DpayErro(_incompativel);
+  if (String.fromCharCodes(cabecalho) != _cabecalhoSqlite) throw DpayErro(_incompativel);
 
   Database? candidato;
   try {
@@ -46,40 +49,127 @@ Future<void> validarBackup(String caminho) async {
   }
 }
 
-/// Cópia validada do banco em uso, pronta para o "Salvar como".
+/// Backup `.zip` pronto para o "Salvar como": `database/dpay.db` (cópia validada do banco em uso) e `media/`.
 Future<Uint8List> gerarBackup(Database db) async {
   await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)'); // traz para o .db o que estiver no -wal
   final copia = p.join(p.dirname(db.path), 'dpay-exportacao.db');
   try {
     await File(db.path).copy(copia);
     await validarBackup(copia);
-    return await File(copia).readAsBytes();
+    return await _zipar(copia, _pastaMidia(db.path));
   } finally {
     await _apagar(copia);
   }
 }
 
-/// Troca o banco em uso pelo backup em [candidato] e devolve a conexão nova (já migrada).
-/// Guarda antes `dpay-antes-de-restaurar.db`. Se a troca falhar, essa cópia volta para o lugar,
-/// o erro é relançado e [atual] fica fechado: reabra com `abrirBanco(atual.path)`.
-Future<Database> restaurarBackup(Database atual, String candidato) async {
-  await validarBackup(candidato);
+/// Troca o banco e a pasta media/ em uso pelo backup em [arquivo] (`.zip` ou `.db` antigo, reconhecido
+/// pelos primeiros bytes) e devolve a conexão nova, já migrada. Antes, guarda o estado atual em
+/// `dpay-antes-de-restaurar.zip`. Se a troca falhar, banco e imagens anteriores voltam, o erro é
+/// relançado e [atual] fica fechado: reabra com `abrirBanco(atual.path)`.
+Future<Database> restaurarBackup(Database atual, String arquivo) async {
   final caminho = atual.path;
-  final seguranca = p.join(p.dirname(caminho), 'dpay-antes-de-restaurar.db');
-  final temporario = '$caminho.tmp';
-  await atual.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
-  await File(caminho).copy(seguranca);
-  await atual.close();
+  final pasta = p.dirname(caminho);
+  final midia = _pastaMidia(caminho);
+  final preparo = Directory(p.join(pasta, 'restauracao'));
+  if (await preparo.exists()) await preparo.delete(recursive: true);
+  final dbPreparado = p.join(preparo.path, 'dpay.db');
+  final midiaPreparada = Directory(p.join(preparo.path, 'media'));
+  await midiaPreparada.create(recursive: true);
   try {
-    await File(candidato).copy(temporario);
-    await _apagarAuxiliares(caminho);
-    await File(temporario).rename(caminho);
-    return await abrirBanco(caminho); // roda as migrações de um backup antigo
-  } catch (_) {
-    await _apagar(temporario);
-    await _apagarAuxiliares(caminho);
-    await File(seguranca).copy(caminho);
-    rethrow;
+    await _extrair(arquivo, dbPreparado, midiaPreparada.path);
+    await validarBackup(dbPreparado);
+
+    await atual.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+    await File(p.join(pasta, 'dpay-antes-de-restaurar.zip')).writeAsBytes(await _zipar(caminho, midia), flush: true);
+    await atual.close();
+
+    final dbAntigo = '$caminho.restore-old';
+    final midiaAntiga = '$midia.restore-old';
+    await _apagar(dbAntigo);
+    if (await Directory(midiaAntiga).exists()) await Directory(midiaAntiga).delete(recursive: true);
+    var dbTrocado = false, midiaMovida = false, midiaNova = false;
+    try {
+      await _apagarAuxiliares(caminho);
+      await File(caminho).rename(dbAntigo);
+      await File(dbPreparado).rename(caminho);
+      dbTrocado = true;
+      if (await Directory(midia).exists()) {
+        await Directory(midia).rename(midiaAntiga);
+        midiaMovida = true;
+      }
+      await midiaPreparada.rename(midia);
+      midiaNova = true;
+      final novo = await abrirBanco(caminho); // roda as migrações de um backup antigo
+      await _apagar(dbAntigo);
+      if (midiaMovida) await Directory(midiaAntiga).delete(recursive: true);
+      return novo;
+    } catch (_) {
+      await _apagarAuxiliares(caminho);
+      if (dbTrocado) await _apagar(caminho);
+      if (await File(dbAntigo).exists()) await File(dbAntigo).rename(caminho);
+      if (midiaNova) await Directory(midia).delete(recursive: true);
+      if (midiaMovida) await Directory(midiaAntiga).rename(midia);
+      rethrow;
+    }
+  } finally {
+    if (await preparo.exists()) await preparo.delete(recursive: true);
+  }
+}
+
+String _pastaMidia(String caminhoBanco) => p.join(p.dirname(caminhoBanco), 'media');
+
+Future<Uint8List> _zipar(String banco, String midia) async {
+  final zip = Archive()..addFile(ArchiveFile.bytes('database/dpay.db', await File(banco).readAsBytes()));
+  if (await Directory(midia).exists()) {
+    await for (final item in Directory(midia).list()) {
+      if (item is File) zip.addFile(ArchiveFile.bytes('media/${p.basename(item.path)}', await item.readAsBytes()));
+    }
+  }
+  return ZipEncoder().encodeBytes(zip);
+}
+
+/// Copia o banco e as imagens do backup para [destinoDb] e [destinoMidia]. Um `.zip` passa antes pelas
+/// checagens do desktop (itens demais, caminho inválido, tamanho descompactado); um `.db` vem sem imagens.
+Future<void> _extrair(String arquivo, String destinoDb, String destinoMidia) async {
+  final origem = File(arquivo);
+  if (await origem.length() > limiteBackupBytes) throw DpayErro(_excedeLimite);
+  final inicio = await origem.openRead(0, 16).expand((b) => b).toList();
+  if (String.fromCharCodes(inicio) == _cabecalhoSqlite) {
+    await origem.copy(destinoDb);
+    return;
+  }
+  if (inicio.length < 4 || String.fromCharCodes(inicio.take(4)) != 'PK\u0003\u0004') throw DpayErro(_incompativel);
+
+  final Archive zip;
+  try {
+    zip = ZipDecoder().decodeBytes(await origem.readAsBytes());
+  } on Exception {
+    throw DpayErro(_incompativel);
+  }
+  if (zip.length > 10000) throw DpayErro('O backup contém itens demais.');
+  var total = 0;
+  var temBanco = false;
+  for (final item in zip) {
+    final nome = item.name.replaceAll('\\', '/');
+    if (!item.isFile) {
+      if (nome == 'database/' || nome == 'media/') continue;
+      throw DpayErro(_caminhoInvalido);
+    }
+    final imagem = nome.startsWith('media/') ? nome.substring(6) : null;
+    final valido =
+        nome == 'database/dpay.db' ||
+        (imagem != null && imagem.isNotEmpty && p.basename(imagem) == imagem && !imagem.startsWith('.'));
+    if (!valido) throw DpayErro(_caminhoInvalido);
+    temBanco |= nome == 'database/dpay.db';
+    total += item.size; // o archive não descompacta além do tamanho declarado
+    if (total > limiteBackupBytes) throw DpayErro(_excedeLimite);
+  }
+  if (!temBanco) throw DpayErro('O backup não contém o banco dPay.');
+  for (final item in zip) {
+    if (!item.isFile) continue;
+    final nome = item.name.replaceAll('\\', '/');
+    final destino = nome == 'database/dpay.db' ? destinoDb : p.join(destinoMidia, nome.substring(6));
+    await File(destino).writeAsBytes(item.content, flush: true);
   }
 }
 

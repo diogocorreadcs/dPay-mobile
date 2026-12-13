@@ -1,7 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:dpay_mobile/db/backup.dart';
 import 'package:dpay_mobile/db/database.dart';
+import 'package:dpay_mobile/db/empresa_repo.dart';
 import 'package:dpay_mobile/screens/empresa_screen.dart';
 import 'package:dpay_mobile/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +18,7 @@ late Directory pasta;
 
 /// Banco em arquivo (o backup trabalha com arquivos, não com o banco em memória).
 Future<Database> bancoEmArquivo(String nome, {int? versao}) async {
+  await Directory(p.dirname(p.join(pasta.path, nome))).create(recursive: true);
   final db = await abrirBanco(p.join(pasta.path, nome), versao);
   addTearDown(() async {
     if (db.isOpen) await db.close();
@@ -44,6 +48,15 @@ Future<List<String>> nomes(Database db) async => [
 Future<String> comoArquivo(Database db) async {
   await db.close();
   return db.path;
+}
+
+final png = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
+
+/// Grava o database/dpay.db do zip em [nome] e abre só para leitura.
+Future<Database> abrirDoZip(Archive zip, String nome) {
+  final caminho = p.join(pasta.path, nome);
+  File(caminho).writeAsBytesSync(zip.findFile('database/dpay.db')!.content);
+  return openDatabase(caminho, readOnly: true, singleInstance: false);
 }
 
 Matcher erro(String trecho) => throwsA(isA<DpayErro>().having((e) => e.mensagem, 'mensagem', contains(trecho)));
@@ -97,24 +110,55 @@ void main() {
     });
   });
 
-  test('exportar devolve uma cópia válida com os dados', () async {
+  test('exportar gera um .zip com o banco validado e as imagens da empresa', () async {
     final db = await bancoEmArquivo('dpay.db');
     await inserirCliente(db, 'Ana');
-    final copia = File(p.join(pasta.path, 'exportado.db'))..writeAsBytesSync(await gerarBackup(db));
-    await validarBackup(copia.path);
-    final aberto = await openDatabase(copia.path, readOnly: true, singleInstance: false);
+    final logo = await EmpresaRepo(db).guardarImagem(prefixoLogo, 'png', png);
+    await EmpresaRepo(db).salvar(nome: 'Transportes Ana', logo: logo);
+
+    final zip = ZipDecoder().decodeBytes(await gerarBackup(db));
+    expect([for (final f in zip) f.name]..sort(), ['database/dpay.db', 'media/$logo']);
+    expect(zip.findFile('media/$logo')!.content, png);
+    final aberto = await abrirDoZip(zip, 'exportado.db');
     expect(await nomes(aberto), ['Ana']);
     await aberto.close();
     expect(File(p.join(pasta.path, 'dpay-exportacao.db')).existsSync(), isFalse);
   });
 
-  test('restaurar um backup v1 migra para a versão atual e guarda a cópia de segurança', () async {
+  test('restaurar o .zip traz banco e imagens e guarda o estado anterior em dpay-antes-de-restaurar.zip', () async {
+    final origem = await bancoEmArquivo('origem/dpay.db');
+    await inserirCliente(origem, 'Bia');
+    final logo = await EmpresaRepo(origem).guardarImagem(prefixoLogo, 'png', png);
+    await EmpresaRepo(origem).salvar(nome: 'Transportes Bia', logo: logo);
+    final backup = File(p.join(pasta.path, 'backup.zip'))..writeAsBytesSync(await gerarBackup(origem));
+
+    final atual = await bancoEmArquivo('destino/dpay.db');
+    await inserirCliente(atual, 'Ana');
+    final novo = await restaurarBackup(atual, backup.path);
+    addTearDown(novo.close);
+
+    expect(await nomes(novo), ['Bia']);
+    final empresa = EmpresaRepo(novo);
+    expect((await empresa.obter()).logo, logo);
+    expect(empresa.imagem(logo)!.readAsBytesSync(), png);
+    final destino = p.join(pasta.path, 'destino');
+    expect(Directory(p.join(destino, 'restauracao')).existsSync(), isFalse);
+    expect(Directory(p.join(destino, 'media.restore-old')).existsSync(), isFalse);
+
+    final seguranca = ZipDecoder().decodeBytes(File(p.join(destino, 'dpay-antes-de-restaurar.zip')).readAsBytesSync());
+    final anterior = await abrirDoZip(seguranca, 'seguranca.db');
+    expect(await nomes(anterior), ['Ana']);
+    await anterior.close();
+  });
+
+  test('restaurar um .db antigo (v1) migra para a versão atual e limpa as imagens', () async {
     final antigo = await bancoEmArquivo('backup-v1.db', versao: 1);
     await inserirCliente(antigo, 'Bia');
     final backup = await comoArquivo(antigo);
 
     final atual = await bancoEmArquivo('dpay.db');
     await inserirCliente(atual, 'Ana');
+    final logo = await EmpresaRepo(atual).guardarImagem(prefixoLogo, 'png', png);
     final novo = await restaurarBackup(atual, backup);
     addTearDown(novo.close);
 
@@ -123,14 +167,8 @@ void main() {
     expect((await novo.rawQuery('PRAGMA user_version')).first.values.first, versaoDoBanco);
     final recibo = (await novo.rawQuery('SELECT nota_fiscal_emitida FROM recibos')).single;
     expect(recibo['nota_fiscal_emitida'], 0);
-
-    final seguranca = await openDatabase(
-      p.join(pasta.path, 'dpay-antes-de-restaurar.db'),
-      readOnly: true,
-      singleInstance: false,
-    );
-    expect(await nomes(seguranca), ['Ana']);
-    await seguranca.close();
+    expect((await EmpresaRepo(novo).obter()).nomeExibicao, 'Empresa');
+    expect(EmpresaRepo(novo).imagem(logo), isNull);
   });
 
   test('backup inválido não toca no banco em uso', () async {
@@ -142,21 +180,57 @@ void main() {
     expect(await nomes(atual), ['Ana']);
   });
 
-  test('se a migração falhar depois da troca, o banco anterior volta', () async {
+  test('recusa .zip com caminho para fora (../), com itens estranhos ou sem o banco', () async {
+    final valido = await bancoEmArquivo('valido.db');
+    final bytesBanco = File(await comoArquivo(valido)).readAsBytesSync();
+    final atual = await bancoEmArquivo('dpay.db');
+    await inserirCliente(atual, 'Ana');
+
+    Future<String> zip(Map<String, List<int>> itens) async {
+      final arquivo = Archive();
+      itens.forEach((nome, bytes) => arquivo.addFile(ArchiveFile.bytes(nome, bytes)));
+      final destino = File(p.join(pasta.path, 'malicioso.zip'));
+      await destino.writeAsBytes(ZipEncoder().encodeBytes(arquivo));
+      return destino.path;
+    }
+
+    for (final nome in ['../fora.png', 'media/../../fora.png', '/media/x.png', 'outro/x.png', 'media/.oculto']) {
+      final caminho = await zip({'database/dpay.db': bytesBanco, nome: png});
+      await expectLater(restaurarBackup(atual, caminho), erro('caminho de arquivo inválido'), reason: nome);
+    }
+    await expectLater(restaurarBackup(atual, await zip({'media/logo-1.png': png})), erro('não contém o banco dPay'));
+
+    expect(atual.isOpen, isTrue);
+    expect(await nomes(atual), ['Ana']);
+    expect(File(p.join(p.dirname(pasta.path), 'fora.png')).existsSync(), isFalse);
+    expect(Directory(p.join(pasta.path, 'restauracao')).existsSync(), isFalse);
+  });
+
+  test('se a migração falhar depois da troca, o banco e as imagens anteriores voltam', () async {
     // Passa nas verificações, mas a migração v2 quebra (a coluna já existe).
-    final estranho = await bancoEmArquivo('backup-estranho.db', versao: 1);
+    final estranho = await bancoEmArquivo('estranho/dpay.db', versao: 1);
     await estranho.execute('ALTER TABLE recibos ADD COLUMN nota_fiscal_emitida INTEGER');
-    final backup = await comoArquivo(estranho);
+    final nova = await EmpresaRepo(estranho).guardarImagem(prefixoLogo, 'png', png);
+    final backup = File(p.join(pasta.path, 'estranho.zip'));
+    final arquivo = Archive()
+      ..addFile(ArchiveFile.bytes('database/dpay.db', File(await comoArquivo(estranho)).readAsBytesSync()))
+      ..addFile(ArchiveFile.bytes('media/$nova', png));
+    backup.writeAsBytesSync(ZipEncoder().encodeBytes(arquivo));
 
     final atual = await bancoEmArquivo('dpay.db');
     await inserirCliente(atual, 'Ana');
-    await expectLater(restaurarBackup(atual, backup), throwsA(anything));
+    final antiga = await EmpresaRepo(atual).guardarImagem(prefixoAssinatura, 'png', png);
+    await expectLater(restaurarBackup(atual, backup.path), throwsA(anything));
 
     expect(atual.isOpen, isFalse);
     final reaberto = await abrirBanco(atual.path);
     addTearDown(reaberto.close);
     expect(await nomes(reaberto), ['Ana']);
-    expect(File('${atual.path}.tmp').existsSync(), isFalse);
+    expect(EmpresaRepo(reaberto).imagem(antiga), isNotNull);
+    expect(EmpresaRepo(reaberto).imagem(nova), isNull);
+    for (final sobra in ['dpay.db.restore-old', 'media.restore-old', 'restauracao']) {
+      expect(FileSystemEntity.typeSync(p.join(pasta.path, sobra)), FileSystemEntityType.notFound, reason: sobra);
+    }
   });
 
   group('tela Empresa', () {
