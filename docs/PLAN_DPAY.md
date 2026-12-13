@@ -4,7 +4,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 
 ## Estado atual (13/12/2026)
 
-`flutter analyze` limpo, **30 testes** passando e APK de debug compilando. Schema na **v2**.
+`flutter analyze` limpo, **41 testes** passando e APK de debug compilando. Schema na **v2**.
 
 | Bloco | Conteúdo | Situação |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 | Bloco 1 · Etapa A | Tema com a paleta do desktop (`theme.dart`), cabeçalho, indicadores e status em verde e âmbar | concluído |
 | Bloco 1 · Etapa B | `validation.dart` (CPF, CNPJ, telefone, WhatsApp); clientes com busca, resumo, edição, exclusão com trava e máscaras | concluído |
 | Bloco 2 · Etapa C | Migração **v2** (NF e parcela), `transport_description.dart`, lista com busca, filtros e `RECIBO 00001`, editor em tela cheia com extrato, visualização somente leitura e Repetir próximo mês | concluído |
+| Etapa D · Backup | `file_picker`; aba Empresa com exportar e restaurar o `.db` (`lib/db/backup.dart`): 6 verificações (tamanho e cabeçalho, leitura isolada, `integrity_check`, tabelas, `user_version` ≤ atual, `foreign_key_check`), cópia `dpay-antes-de-restaurar.db`, troca via `.tmp`, rollback e data do último backup em `backup-metadata.json` | concluído |
 
 Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e quebrava o filtro e as recargas no modo debug. A regra agora é usar callback com chaves (veja `CLAUDE.md`).
 
@@ -31,14 +32,15 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 
 ## Próximas etapas (em ordem)
 
-1. **Backup (Etapa D):** exportar e restaurar o `.db`, validando o arquivo antes de substituir e criando uma cópia de segurança antes de sobrescrever (skill `sqlite-backup` do desktop). Avaliar o pacote antes (candidatos: `share_plus`, `file_picker` e `archive` se for `.zip`). Prioridade alta, porque com `allowBackup="false"` perder o aparelho hoje significa perder os dados.
-2. **Empresa (Etapa E, migração v3):** tabela `empresa` com linha única (`id = 1`). Tela com `Nome da empresa *`, `Razão social`, `CNPJ` (máscara e validação), `Telefone`, `Logo` e assinatura (imagem ou desenho com `Limpar`) e `Salvar perfil`. O cabeçalho da empresa entra na visualização do recibo. Pacotes a avaliar: `path_provider` e `image_picker`.
-3. **Assinaturas (Etapa F, migração v4):** `status_assinatura`, `assinado_em`, `assinatura_cliente_path`, `empresa_assinou` e `empresa_assinada_em`. Recibo assinado não pode ser editado ("Desmarque as assinaturas antes de alterar este recibo."); filtro "Bloqueados por assinatura" e o indicador correspondente.
-4. **PDF (Etapa G):** gerar o PDF a partir da visualização e compartilhar. Pacotes a avaliar: `pdf` + `printing` ou `share_plus`.
-5. **Relatórios e IRPF (Etapa H):** relatório por cliente e período (filtros, calendário, Com NF / Sem NF) e Demonstrativo IRPF (Recebimentos por mês, Detalhamento por cliente / pagador). Portes de `customerReportRepository` e `annualTaxRepository`. Aba Relatórios com IRPF como segunda opção.
-6. **Ações extras, caso a caso:** WhatsApp do cliente (`toWhatsAppPhoneNumber` já existe; avaliar `url_launcher`) e um atalho para o relatório do cliente.
+1. **Empresa (Etapa E, migração v3):** tabela `empresa` com linha única (`id = 1`). Tela com `Nome da empresa *`, `Razão social`, `CNPJ` (máscara e validação), `Telefone`, `Logo` e assinatura (imagem ou desenho com `Limpar`) e `Salvar perfil`. O cabeçalho da empresa entra na visualização do recibo. Pacotes a avaliar: `image_picker` (o `path_provider` não é necessário: `getDatabasesPath()` basta). O backup passa a ser `.zip` (`archive`) com `database/dpay.db` e `media/`, como no desktop, aceitando ainda o `.db` da Etapa D.
+2. **Assinaturas (Etapa F, migração v4):** `status_assinatura`, `assinado_em`, `assinatura_cliente_path`, `empresa_assinou` e `empresa_assinada_em`. Recibo assinado não pode ser editado ("Desmarque as assinaturas antes de alterar este recibo."); filtro "Bloqueados por assinatura" e o indicador correspondente.
+3. **PDF (Etapa G):** gerar o PDF a partir da visualização e compartilhar. Pacotes a avaliar: `pdf` + `printing` ou `share_plus`.
+4. **Relatórios e IRPF (Etapa H):** relatório por cliente e período (filtros, calendário, Com NF / Sem NF) e Demonstrativo IRPF (Recebimentos por mês, Detalhamento por cliente / pagador). Portes de `customerReportRepository` e `annualTaxRepository`. Aba Relatórios com IRPF como segunda opção.
+5. **Ações extras, caso a caso:** WhatsApp do cliente (`toWhatsAppPhoneNumber` já existe; avaliar `url_launcher`) e um atalho para o relatório do cliente.
 
 ## Ressalvas conhecidas
+
+- **Backup só com o `.db`:** não é compatível com o backup `.zip` do desktop (esquemas diferentes). A exportação copia o arquivo depois de `wal_checkpoint(TRUNCATE)` porque `VACUUM INTO` exige SQLite 3.27 e o `minSdk` é 24.
 
 - **Calendário em inglês:** `escolherData` em `lib/widgets/pagina.dart` mostra os nomes dos meses em inglês, porque o `flutter_localizations` ainda depende do Material antigo e não do `material_ui`. Os botões estão em pt-BR e só o modo calendário está ativo.
 - **Cursor nas máscaras:** `Mascara` em `lib/widgets/pagina.dart` leva o cursor para o fim ao editar no meio do número.

@@ -60,6 +60,9 @@ const _migracoes = <List<String>>[
   ],
 ];
 
+/// Versão do schema deste app (o PRAGMA user_version de um banco atualizado).
+int get versaoDoBanco => _migracoes.length;
+
 /// Abre (ou cria) o banco. Chame uma vez no main() e reutilize a conexão.
 /// [caminho] e [versao] só são passados nos testes (banco em memória, teste de migração).
 Future<Database> abrirBanco([String? caminho, int? versao]) async {
