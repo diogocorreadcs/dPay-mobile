@@ -4,7 +4,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 
 ## Estado atual (13/12/2026)
 
-`flutter analyze` limpo, **58 testes** passando e APK de debug compilando. Schema na **v4**.
+`flutter analyze` limpo, **63 testes** passando e APK de debug compilando. Schema na **v4**.
 
 | Bloco | Conteúdo | Situação |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 | Etapa D · Backup | `file_picker`; aba Empresa com exportar e restaurar o `.db` (`lib/db/backup.dart`): 6 verificações (tamanho e cabeçalho, leitura isolada, `integrity_check`, tabelas, `user_version` ≤ atual, `foreign_key_check`), cópia `dpay-antes-de-restaurar.db`, troca via `.tmp`, rollback e data do último backup em `backup-metadata.json` | concluído |
 | Etapa E · Empresa | Migração **v3** (`empresa`, linha única `id = 1`), `EmpresaRepo` (nome obrigatório, CNPJ validado, CNPJ e telefone só com dígitos, imagens PNG/JPG/WebP até 5 MB em `media/` ao lado do banco, limpeza das imagens sem uso), aba Empresa com perfil, logo, assinatura enviada ou desenhada, e cabeçalho da empresa na visualização do recibo. Backup em `.zip` (`archive`) com `database/dpay.db` e `media/`, reconhecido pelos primeiros bytes (o `.db` da Etapa D continua aceito), checagens do zip (itens demais, caminho inválido, 50 MB descompactado), troca de banco e `media/` com volta automática e cópia em `dpay-antes-de-restaurar.zip` | concluído |
 | Etapa F · Assinaturas | Migração **v4** (`status_assinatura`, `assinado_em`, `assinatura_cliente_path`, `empresa_assinou`, `empresa_assinada_em`); `RecibosRepo.registrarAssinatura` e trava no `salvar` ("Desmarque as assinaturas antes de alterar este recibo."); seção "Assinaturas deste recibo" na visualização, com folha para o cliente desenhar (`Limpar`, `Registrar sem desenho`, `Salvar assinatura`; PNG em `media/assinatura-cliente-<id>-*.png`, apagado ao desmarcar); blocos de assinatura no documento; lista com situação das assinaturas, Editar desativado e indicador "Bloqueados por assinatura" (grade 2×2, **sem filtro**, como no desktop); editor recusa recibo assinado; `AreaAssinatura` compartilhada em `lib/widgets/assinatura.dart` | concluído |
+| Etapa G · PDF | `pdf` + `share_plus`. `gerarReciboPdf` (`lib/shared/recibo_pdf.dart`): A4, margem de 15 mm, layout do `renderHtml` do desktop, Helvetica padrão com `latin1Seguro` (fora do Latin-1 vira "?"), imagem ilegível fica de fora. Gerado na hora, sem `pdf_path` e sem migração v5: "Compartilhar PDF" (menu do Android) e "Salvar PDF" (`file_picker`), nome `recibo_<cliente>_<AAAAMMDDHHmmss>.pdf` | concluído |
 
 Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e quebrava o filtro e as recargas no modo debug. A regra agora é usar callback com chaves (veja `CLAUDE.md`).
 
@@ -34,11 +35,13 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 
 ## Próximas etapas (em ordem)
 
-1. **PDF (Etapa G):** gerar o PDF a partir da visualização e compartilhar. Pacotes a avaliar: `pdf` + `printing` ou `share_plus`.
-2. **Relatórios e IRPF (Etapa H):** relatório por cliente e período (filtros, calendário, Com NF / Sem NF) e Demonstrativo IRPF (Recebimentos por mês, Detalhamento por cliente / pagador). Portes de `customerReportRepository` e `annualTaxRepository`. Aba Relatórios com IRPF como segunda opção.
-3. **Ações extras, caso a caso:** WhatsApp do cliente (`toWhatsAppPhoneNumber` já existe; avaliar `url_launcher`) e um atalho para o relatório do cliente.
+1. **Relatórios e IRPF (Etapa H):** relatório por cliente e período (filtros, calendário, Com NF / Sem NF) e Demonstrativo IRPF (Recebimentos por mês, Detalhamento por cliente / pagador). Portes de `customerReportRepository` e `annualTaxRepository`. Aba Relatórios com IRPF como segunda opção.
+2. **Ações extras, caso a caso:** WhatsApp do cliente (`toWhatsAppPhoneNumber` já existe; avaliar `url_launcher`) e um atalho para o relatório do cliente.
 
 ## Ressalvas conhecidas
+
+- **PDF sem histórico:** o PDF não é guardado (o desktop guarda em `pdfs/` e grava `pdf_path`). Para ter histórico de emitidos, criar a v5 com `pdf_path` e incluir `pdfs/` no backup.
+- **Sem marca dPay no PDF:** sem logo cadastrado, o PDF sai sem imagem no topo (o desktop usa a marca dPay).
 
 - **Assinatura da empresa no recibo:** como no desktop, o recibo mostra a assinatura **atual** do perfil quando "Empresa assinou" está marcado. Trocar a assinatura no perfil muda os recibos antigos.
 - **Assinatura do cliente desenhada:** é uma extensão do mobile (o desktop só marca "Cliente assinou"). O desktop exibe a imagem se `assinatura_cliente_path` estiver preenchido, mas não restaura backup do mobile.

@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../db/clientes_repo.dart';
 import '../db/database.dart';
@@ -11,6 +13,7 @@ import '../models/empresa.dart';
 import '../models/pagamento.dart';
 import '../models/recibo.dart';
 import '../shared/money.dart';
+import '../shared/recibo_pdf.dart';
 import '../shared/transport_description.dart';
 import '../shared/validation.dart';
 import '../theme.dart';
@@ -92,6 +95,52 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
     }
   }
 
+  bool _gerandoPdf = false;
+
+  /// Gera o PDF na hora (nada fica guardado) e abre o menu de compartilhar ou o "Salvar como".
+  Future<void> _pdf(Recibo r, List<Pagamento> pagamentos, Empresa empresa, {required bool compartilhar}) async {
+    final avisos = ScaffoldMessenger.of(context);
+    setState(() {
+      _gerandoPdf = true;
+    });
+    try {
+      Uint8List? ler(String? nome) => _empresa.imagem(nome)?.readAsBytesSync();
+      final bytes = await gerarReciboPdf(
+        recibo: r,
+        pagamentos: pagamentos,
+        empresa: empresa,
+        logo: ler(empresa.logo),
+        assinaturaEmpresa: r.empresaAssinou ? ler(empresa.assinatura) : null,
+        assinaturaCliente: r.clienteAssinou ? ler(r.assinaturaCliente) : null,
+      );
+      final nome = nomeArquivoPdf(r.clienteNome, DateTime.now());
+      if (compartilhar) {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile.fromData(bytes, mimeType: 'application/pdf')],
+            fileNameOverrides: [nome],
+            subject: r.codigo,
+          ),
+        );
+      } else {
+        final destino = await FilePicker.saveFile(
+          fileName: nome,
+          bytes: bytes,
+          mimeType: 'application/pdf',
+          dialogTitle: 'Salvar PDF do recibo',
+        );
+        if (destino != null) avisos.showSnackBar(const SnackBar(content: Text('PDF salvo.')));
+      }
+    } catch (e) {
+      avisos.showSnackBar(SnackBar(content: Text(mensagemErro(e))));
+    }
+    if (mounted) {
+      setState(() {
+        _gerandoPdf = false;
+      });
+    }
+  }
+
   Future<void> _repetir() =>
       abrirEditorRecibo(context, recibos: widget.recibos, clientes: widget.clientes, repetirDe: widget.reciboId);
 
@@ -129,6 +178,26 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton(onPressed: _repetir, child: const Text('Repetir próximo mês')),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _gerandoPdf ? null : () => _pdf(recibo, pagamentos, empresa, compartilhar: true),
+                        child: Text(_gerandoPdf ? 'Gerando PDF…' : 'Compartilhar PDF'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _gerandoPdf ? null : () => _pdf(recibo, pagamentos, empresa, compartilhar: false),
+                        child: const Text('Salvar PDF'),
+                      ),
                     ),
                   ],
                 ),

@@ -80,7 +80,8 @@ String updateInstallmentDescription(String descricao, int mes, int ano) {
 /// DateTime -> "06 de Dezembro de 2026" (o "Criado em" do recibo no desktop).
 String dataPorExtenso(DateTime d) => '${d.day.toString().padLeft(2, '0')} de ${mesesParcela[d.month - 1]} de ${d.year}';
 
-const _acentos = {
+/// Acentos do português e a letra sem acento (o Dart não tem normalize("NFD")).
+const acentos = {
   'á': 'a',
   'à': 'a',
   'â': 'a',
@@ -96,4 +97,4 @@ const _acentos = {
 };
 
 // Sem NFD no Dart: basta cobrir os acentos do português (o desktop usa normalize("NFD")).
-String _normalizar(String s) => s.toLowerCase().split('').map((c) => _acentos[c] ?? c).join();
+String _normalizar(String s) => s.toLowerCase().split('').map((c) => acentos[c] ?? c).join();

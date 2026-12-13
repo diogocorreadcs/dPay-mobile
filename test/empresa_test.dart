@@ -149,6 +149,8 @@ void main() {
       expect(find.text('Ana Transportes LTDA'), findsOneWidget);
       expect(find.text('CNPJ: 11.222.333/0001-81'), findsOneWidget);
       expect(find.text('(11) 98765-4321'), findsOneWidget);
+      expect(find.text('Compartilhar PDF'), findsOneWidget);
+      expect(find.text('Salvar PDF'), findsOneWidget);
     });
   });
 }
