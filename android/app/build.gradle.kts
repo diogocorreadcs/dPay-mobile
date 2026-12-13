@@ -58,6 +58,14 @@ android {
     }
 }
 
+// Release só para celulares ARM (build com --target-platform android-arm,android-arm64). O plugin jni
+// empacota lib/x86_64 mesmo assim, e um APK com essa pasta incompleta instalaria e fecharia num x86_64.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(listOf("lib/x86/**", "lib/x86_64/**"))
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

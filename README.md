@@ -66,7 +66,8 @@ storeFile=<caminho absoluto do .jks, fora do repositório>
 ```
 
 ```powershell
-flutter build apk --release     # build\app\outputs\flutter-apk\app-release.apk
+flutter build apk --release --target-platform android-arm,android-arm64
+# build\app\outputs\flutter-apk\app-release.apk (publicado como dPay-mobile-<versão>.apk)
 ```
 
 Sem o `key.properties`, o build de release usa a chave de debug (serve só para testes). Toda versão publicada precisa ser assinada com a **mesma** chave, ou o Android recusa a atualização.
