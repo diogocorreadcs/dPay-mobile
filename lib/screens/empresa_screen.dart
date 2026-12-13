@@ -13,6 +13,7 @@ import '../shared/validation.dart';
 import '../theme.dart';
 import '../widgets/assinatura.dart';
 import '../widgets/pagina.dart';
+import '../widgets/sobre_app.dart';
 
 /// Aba Empresa (CompanyPage do desktop): perfil da empresa e, abaixo, backup e restauração.
 class EmpresaScreen extends StatefulWidget {
@@ -279,6 +280,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
                 ),
               ],
             ),
+            const SobreApp(),
           ],
         ),
       ),
