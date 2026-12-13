@@ -22,6 +22,17 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   sqflite_common_ffi: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+
+# Ícones do Android (dart run flutter_launcher_icons). Só roda quando a arte mudar; não entra no APK.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/dpay-icon.png
+  adaptive_icon_background: "#156F4B"
+  adaptive_icon_foreground: assets/dpay-icon-foreground.png
+  adaptive_icon_foreground_inset: 0 # a imagem já tem a margem da área segura
+  adaptive_icon_monochrome: assets/dpay-icon-foreground.png
