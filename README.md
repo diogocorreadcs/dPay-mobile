@@ -1,30 +1,75 @@
 <p align="center">
+  <img src="assets/banner.svg" alt="dPay mobile Banner" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/diogocorreadcs/dPay-mobile"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" /></a>
   <img src="https://img.shields.io/badge/Flutter-181717?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/Dart-181717?style=for-the-badge&logo=dart&logoColor=white" alt="Dart" />
   <img src="https://img.shields.io/badge/SQLite-181717?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/Android-181717?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-181717?style=for-the-badge&logo=opensourceinitiative&logoColor=white" alt="License MIT" /></a>
 </p>
 
 ---
 
 ### Sobre o Projeto
 
-O **dPay-mobile** é a versão Android do **dPay**, o app offline de recibos para pequenos operadores de transporte escolar. Ele segue as telas, regras e mensagens do dPay desktop (Electron + React + SQLite, `v1.0.7`), adaptadas para toque e tela de celular.
-
-A filosofia é a mesma do desktop: controle manual, clareza e rapidez. Nenhuma automação escondida, nenhum serviço externo e o mínimo de abstração.
+O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocorreadcs/dPay), o aplicativo offline de gestão financeira e recibos para pequenos operadores de transporte escolar. Ele segue as telas, regras e mensagens do dPay desktop (Electron + React + SQLite, `v1.0.7`), adaptadas para toque e tela de celular, e mantém os dados no próprio aparelho.
 
 ---
 
 ### Funcionalidades
 
-- Operação **100% local e offline**: o banco SQLite fica na área privada do app (`getDatabasesPath()/dpay.db`) e o backup automático do Android está desligado (`android:allowBackup="false"`).
-- Cadastro, edição, busca e exclusão de clientes, com CPF opcional validado, máscaras de CPF e telefone e resumo de recibos e saldo em aberto. A exclusão é bloqueada quando o cliente tem recibos.
-- Recibos com código `RECIBO 00001`, busca por cliente ou descrição e filtros por situação, ano da parcela e nota fiscal.
-- Editor em tela cheia com assistente de parcela (do/da, aluno, mês e ano), descrição editável, nota fiscal, extrato de pagamentos (adicionar e remover) e resumo Total / Pago / Falta.
-- **Repetir próximo mês** a partir de um recibo existente.
-- Visualização somente leitura do recibo, que será a base do PDF.
+- Operação financeira e armazenamento **100% local e offline**. A internet só é usada quando você toca em **Buscar atualizações**, para consultar a última release no GitHub e abrir o download do APK no navegador.
+- **Recibos:** código `RECIBO 00001`, busca, filtros por situação, ano da parcela e nota fiscal, editor em tela cheia com assistente de parcela (aluno, mês e ano), extrato de pagamentos e resumo Total / Pago / Falta, além de **Repetir próximo mês**.
+- **Assinaturas:** marcação de "Empresa assinou" e "Cliente assinou", com o cliente desenhando a assinatura na tela. Recibo assinado fica travado para edição.
+- **PDF do recibo:** A4 com logo, dados da empresa e do cliente, extrato e assinaturas, para compartilhar ou salvar.
+- **Clientes:** cadastro com CPF opcional validado, máscaras, resumo de recibos e saldo em aberto. A exclusão é bloqueada quando o cliente tem recibos.
+- **Relatórios:** relatório por cliente com filtros (ano da parcela, clientes, período, forma de pagamento, situação, nota fiscal e limite) e calendário de 12 meses, e **demonstrativo IRPF** anual com contratado, recebido e saldo separados por nota fiscal. Os dois saem em PDF, e o IRPF também em texto ("Copiar resumo").
+- **Empresa:** perfil com nome, razão social, CNPJ, telefone, logo e assinatura (enviada ou desenhada). Sem logo cadastrada, os PDFs usam a marca do dPay.
+- **Backup:** exportação e restauração em `.zip` (banco e imagens), com validação completa do arquivo, cópia de segurança antes de restaurar e volta automática em caso de falha.
 
-O que ainda falta (backup, empresa, assinaturas, PDF, relatórios e IRPF) está em [`docs/PLAN_DPAY.md`](docs/PLAN_DPAY.md).
+---
+
+### Instalação
+
+Baixe o `dPay-mobile-<versão>.apk` da [última release](https://github.com/diogocorreadcs/dPay-mobile/releases/latest) no celular e abra o arquivo. O Android pede para permitir a instalação de apps do navegador na primeira vez. Para atualizar, use **Empresa → Buscar atualizações** e instale o novo APK por cima: os dados são mantidos.
+
+---
+
+### Desenvolvimento
+
+Requisitos: Flutter 3.50.x e Android SDK 36.
+
+```powershell
+git clone https://github.com/diogocorreadcs/dPay-mobile.git
+cd dPay-mobile
+flutter pub get                 # dependências
+flutter analyze                 # análise estática (deve ficar limpa)
+flutter test                    # todos os testes
+flutter run -d <id-do-aparelho> # roda no Android em modo debug
+flutter build apk --debug       # build\app\outputs\flutter-apk\app-debug.apk
+```
+
+Ícones do app (só quando a arte mudar): `dart run flutter_launcher_icons`.
+
+#### Build de release
+
+O APK de release é assinado com a chave definida em `android/key.properties`, que **não** vai para o Git:
+
+```properties
+storePassword=<senha do keystore>
+keyPassword=<senha da chave>
+keyAlias=dpay
+storeFile=<caminho absoluto do .jks, fora do repositório>
+```
+
+```powershell
+flutter build apk --release     # build\app\outputs\flutter-apk\app-release.apk
+```
+
+Sem o `key.properties`, o build de release usa a chave de debug (serve só para testes). Toda versão publicada precisa ser assinada com a **mesma** chave, ou o Android recusa a atualização.
 
 ---
 
@@ -38,37 +83,36 @@ O que ainda falta (backup, empresa, assinaturas, PDF, relatórios e IRPF) está 
 | Datas | Pagamentos em `YYYY-MM-DD`; carimbos de criação e alteração em ISO-8601 UTC. |
 | Estado da UI | Só `setState` e `FutureBuilder`, sem Provider, Riverpod ou Bloc. |
 | Regras | Validação e travas nos repositórios (com transação quando há mais de uma escrita) e `CHECK`s no schema; mensagens em pt-BR iguais às do desktop. |
+| PDF | Gerado na hora com o pacote `pdf` (Helvetica padrão, A4, margem de 15 mm); nada fica guardado. |
 | Visual | Paleta, raios e hierarquia do desktop em `lib/theme.dart`; fonte do sistema. |
 
 ---
 
-### Estrutura do Projeto
+### Estrutura e Armazenamento Local
 
 | Caminho | Descrição |
 | --- | --- |
-| `lib/main.dart` | Abre o banco uma vez e monta a navegação (Recibos e Clientes). |
-| `lib/theme.dart` | Cores do dPay e `ThemeData` (Material 3). |
-| `lib/db/` | `database.dart` (abertura, schema, migrações e helpers de data), `clientes_repo.dart` e `recibos_repo.dart`. |
-| `lib/models/` | `Cliente`, `Recibo` e `Pagamento`. |
-| `lib/shared/` | Portes do desktop: `money.dart`, `validation.dart` e `transport_description.dart`. |
-| `lib/screens/` | Clientes, lista de recibos, editor e visualização do recibo. |
-| `lib/widgets/pagina.dart` | Cabeçalho, indicadores, resumo financeiro, máscara de digitação e seletor de data. |
-| `test/` | Testes de regras, repositórios (SQLite em memória via `sqflite_common_ffi`), migração e telas. |
+| `lib/main.dart` | Abre o banco uma vez e monta a navegação (Recibos, Clientes, Relatórios e Empresa). |
+| `lib/db/` | Banco e migrações, repositórios (clientes, recibos, empresa, relatórios) e backup. |
+| `lib/models/` | Modelos de dados. |
+| `lib/shared/` | Portes do desktop (dinheiro, validação, descrição da parcela), PDFs e verificação de atualização. |
+| `lib/screens/` e `lib/widgets/` | Telas e peças de interface compartilhadas. |
+| `test/` | Testes de regras, repositórios (SQLite em memória via `sqflite_common_ffi`), migrações, PDFs e telas. |
+| `assets/` | `dpay-logo.png` (logo padrão dos PDFs), `dpay-icon.png` (arte do ícone do app) e `banner.svg` (cabeçalho deste README). |
 | `docs/PLAN_DPAY.md` | Estado atual, decisões e próximas etapas. |
+| `dpay.db` | Banco SQLite na área privada do app (`getDatabasesPath()`). O backup automático do Android está desligado. |
+| `media/` | Logo e assinaturas, ao lado do banco. |
 
 ---
 
-### Comandos
+### Atualizações
 
-Requisitos: Flutter 3.50.x e Android SDK 36. No Windows deste projeto o Flutter fica em `C:\src\flutter\bin`.
+Em **Empresa → Buscar atualizações**, o app consulta a release `latest` do repositório [diogocorreadcs/dPay-mobile](https://github.com/diogocorreadcs/dPay-mobile/releases) e, se houver versão nova, mostra as notas e o botão **Baixar APK**, que abre o arquivo no navegador. Nada é baixado sem você tocar no botão, e sem conexão o aplicativo continua funcionando normalmente.
 
-```powershell
-flutter pub get                 # dependências
-flutter analyze                 # análise estática (deve ficar limpa)
-flutter test                    # todos os testes
-flutter devices                 # lista o aparelho conectado via USB
-flutter run -d <id-do-aparelho> # roda no Android em modo debug
-flutter build apk --debug       # gera build\app\outputs\flutter-apk\app-debug.apk
-```
+---
 
-Antes de concluir qualquer mudança: `flutter analyze` sem avisos e `flutter test` passando.
+### Contribuição e Licença
+
+Contribuições são bem-vindas. Para relatar problemas ou sugerir melhorias, abra uma [issue](https://github.com/diogocorreadcs/dPay-mobile/issues). Para propor alterações, envie um pull request com uma descrição clara do que foi modificado.
+
+O dPay-mobile é distribuído sob a licença [MIT](LICENSE).
