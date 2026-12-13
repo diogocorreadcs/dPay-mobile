@@ -93,7 +93,8 @@ class FiltrosRelatorio {
   const FiltrosRelatorio({
     required this.anoParcela,
     this.clienteIds = const {},
-    this.limiteClientes,
+    this.alunos = const {},
+    this.limite,
     this.dataInicio,
     this.dataFim,
     this.forma = 'Todas',
@@ -103,12 +104,17 @@ class FiltrosRelatorio {
 
   final int anoParcela;
   final Set<int> clienteIds; // vazio = todos
-  final int? limiteClientes; // null = sem limite
+  final Set<String> alunos; // chaves de chaveAluno; vazio = todos
+  final int? limite; // null = sem limite; não vale com clientes ou alunos selecionados
   final String? dataInicio; // 'YYYY-MM-DD'
   final String? dataFim;
   final String forma; // 'Todas' ou uma de formasPagamento
   final String situacao; // chave de situacoesRelatorio
   final String notaFiscal; // chave de notasFiscaisRelatorio
+
+  /// A seleção ganha do limite: com clientes ou alunos escolhidos, todos eles aparecem.
+  bool get temSelecao => clienteIds.isNotEmpty || alunos.isNotEmpty;
+  int? get limiteAplicado => temSelecao ? null : limite;
 
   /// Período dos pagamentos, como a linha "Pagamentos: …" do desktop.
   String get descricaoPeriodo {
@@ -121,7 +127,8 @@ class FiltrosRelatorio {
   /// O resumo dos filtros, igual na tela e no PDF.
   String get descricaoFiltros => [
     clienteIds.isEmpty ? 'Todos os clientes' : '${clienteIds.length} cliente(s) selecionado(s)',
-    if (limiteClientes != null) 'Top $limiteClientes por valor pago',
+    if (alunos.isNotEmpty) '${alunos.length} aluno(s) selecionado(s)',
+    if (limiteAplicado != null) 'Top $limiteAplicado por valor pago',
     'Forma: $forma',
     'Situação: ${situacoesRelatorio[situacao]}',
     'Nota fiscal: ${notasFiscaisRelatorio[notaFiscal]}',
@@ -130,7 +137,8 @@ class FiltrosRelatorio {
   /// Filtros além do ano da parcela, para o botão "Filtros (n)".
   int get ativos => [
     clienteIds.isNotEmpty,
-    limiteClientes != null,
+    alunos.isNotEmpty,
+    limite != null,
     dataInicio != null,
     dataFim != null,
     forma != 'Todas',
@@ -145,6 +153,7 @@ class ReciboRelatorio {
     required this.clienteId,
     required this.clienteNome,
     required this.clienteCpf,
+    required this.aluno,
     required this.descricao,
     required this.criadoEm,
     required this.valorTotal,
@@ -158,6 +167,7 @@ class ReciboRelatorio {
   final int clienteId;
   final String clienteNome;
   final String clienteCpf;
+  final String aluno; // '' quando o recibo não tem aluno
   final String descricao;
   final DateTime criadoEm; // local
   final int valorTotal;
@@ -173,18 +183,42 @@ class ReciboRelatorio {
 
 enum SituacaoMes { quitado, pendente, semRecibo }
 
+/// Um aluno é o nome normalizado dentro do responsável: irmãos ficam separados, e "Pedro" de dois
+/// responsáveis diferentes são alunos diferentes.
+String chaveAluno(int clienteId, String aluno) => '$clienteId|${normalizarNome(aluno.trim())}';
+
+/// Minúsculas e sem acento, para comparar e ordenar nomes (o localeCompare pt-BR do desktop).
+String normalizarNome(String s) => s.toLowerCase().split('').map((c) => acentos[c] ?? c).join();
+
+const alunoNaoInformado = 'Aluno não informado';
+
+/// Um aluno disponível para o filtro, com o responsável.
+typedef AlunoRelatorio = ({String chave, String nome, int clienteId, String clienteNome});
+
+/// Grupo do relatório: um cliente ou, na visão por aluno, um aluno com o responsável.
 class GrupoCliente {
-  GrupoCliente(this.clienteId, this.nome, this.cpf);
+  GrupoCliente(this.clienteId, this.nome, this.cpf, {this.aluno});
   final int clienteId;
-  final String nome;
+  final String nome; // cliente (responsável)
   final String cpf;
+  final String? aluno; // só na visão por aluno; '' = não informado
+
+  /// Cabeçalho do grupo: o cliente, ou o aluno com o responsável embaixo.
+  String get titulo => aluno == null ? nome : (aluno!.isEmpty ? alunoNaoInformado : aluno!);
+  String get subtitulo {
+    final cpfFormatado = cpf.isEmpty ? '' : 'CPF ${maskCpf(cpf)}';
+    if (aluno == null) return cpfFormatado;
+    return ['Responsável: $nome', if (cpfFormatado.isNotEmpty) cpfFormatado].join(' · ');
+  }
+
   final recibos = <ReciboRelatorio>[];
   List<SituacaoMes> meses = List.filled(12, SituacaoMes.semRecibo);
 }
 
 class RelatorioClientes {
-  RelatorioClientes(this.filtros);
+  RelatorioClientes(this.filtros, {this.porAluno = false});
   final FiltrosRelatorio filtros;
+  final bool porAluno;
   final grupos = <GrupoCliente>[];
   final contratado = TotaisNf();
   final pagoNoPeriodo = TotaisNf();

@@ -168,4 +168,46 @@ void main() {
     await esperarBanco(tester);
     expect(await salvarPdf(), startsWith('demonstrativo_irpf_${ano}_'));
   });
+
+  testWidgets('Alunos: aluno com responsável, filtro de aluno, limite desligado e PDF por aluno', (tester) async {
+    final salvar = _SalvarFalso();
+    final original = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = salvar;
+    addTearDown(() => FilePickerPlatform.instance = original);
+    await abrir(tester);
+
+    await tester.tap(find.text('Alunos'));
+    await tester.pump();
+    await esperarBanco(tester);
+    expect(find.text('Relatório por aluno'), findsOneWidget);
+    expect(find.text('Pedro'), findsOneWidget); // aluno padrão do salvarRecibo
+    expect(find.text('Responsável: Ana'), findsOneWidget);
+
+    await tester.tap(find.text('Filtros'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alunos: todos'));
+    await tester.pump();
+    await esperarBanco(tester);
+    expect(find.text('Ana'), findsOneWidget); // o responsável aparece embaixo do aluno
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Pedro'));
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alunos: 1 selecionado(s)'), findsOneWidget);
+    expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Limite X alunos')).enabled, isFalse);
+    expect(find.text('O limite não vale com clientes ou alunos selecionados.'), findsOneWidget);
+    await tester.tap(find.text('Aplicar'));
+    await tester.pump(const Duration(seconds: 1));
+    await esperarBanco(tester);
+    expect(find.text('Filtros (1)'), findsOneWidget);
+    expect(find.textContaining('1 aluno(s) selecionado(s)'), findsOneWidget);
+    expect(find.text('Pedro'), findsOneWidget);
+
+    salvar.resposta.complete(Uri.parse('content://pdf'));
+    await tester.tap(find.text('Salvar PDF'));
+    for (var i = 0; i < 20 && salvar.salvos.isEmpty; i++) {
+      await esperarBanco(tester);
+    }
+    expect(salvar.salvos.keys.single, startsWith('relatorio_alunos_'));
+  });
 }

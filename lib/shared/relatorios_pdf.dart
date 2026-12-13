@@ -17,12 +17,14 @@ const _neutro = PdfColor.fromInt(0xFFF6F9F7);
 const _margem = pw.EdgeInsets.all(15 * PdfPageFormat.mm);
 
 String nomeArquivoRelatorioClientes(DateTime agora) => 'relatorio_clientes_${carimboArquivo(agora)}.pdf';
+String nomeArquivoRelatorioAlunos(DateTime agora) => 'relatorio_alunos_${carimboArquivo(agora)}.pdf';
 String nomeArquivoIrpf(int ano, DateTime agora) => 'demonstrativo_irpf_${ano}_${carimboArquivo(agora)}.pdf';
 
-/// A4 retrato: totais, legenda e, por cliente, calendário de 12 meses, recibos e pagamentos filtrados.
+/// A4 retrato: totais, legenda e, por cliente (ou por aluno), calendário de 12 meses, recibos e pagamentos filtrados.
 Future<Uint8List> gerarRelatorioClientesPdf(RelatorioClientes r, {Uint8List? logo}) => pdfComImagens((imagem) {
   final f = r.filtros;
-  final doc = pw.Document(title: 'Relatório por cliente', author: 'dPay');
+  final titulo = r.porAluno ? 'Relatório por aluno' : 'Relatório por cliente';
+  final doc = pw.Document(title: latin1Seguro(titulo), author: 'dPay');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
@@ -30,7 +32,7 @@ Future<Uint8List> gerarRelatorioClientesPdf(RelatorioClientes r, {Uint8List? log
       build: (_) => [
         _cabecalho(
           imagem(logo),
-          'Relatório por cliente',
+          titulo,
           'Ano da parcela: ${f.anoParcela}',
           '${f.descricaoFiltros} · ${f.descricaoPeriodo}',
         ),
@@ -228,8 +230,8 @@ String _rotuloMes(SituacaoMes s) => switch (s) {
 
 List<pw.Widget> _grupo(GrupoCliente g) => [
   pw.SizedBox(height: 6),
-  textoPdf(g.nome, tamanho: 13, negrito: true),
-  if (g.cpf.isNotEmpty) textoPdf('CPF ${maskCpf(g.cpf)}', tamanho: 8, cor: pdfSecundario),
+  textoPdf(g.titulo, tamanho: 13, negrito: true),
+  if (g.subtitulo.isNotEmpty) textoPdf(g.subtitulo, tamanho: 8, cor: pdfSecundario),
   pw.SizedBox(height: 6),
   // Cor e texto em cada mês: a situação continua legível impressa em preto e branco.
   pw.Row(

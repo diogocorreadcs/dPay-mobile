@@ -5,7 +5,6 @@ import '../db/clientes_repo.dart';
 import '../db/database.dart';
 import '../db/empresa_repo.dart';
 import '../db/relatorios_repo.dart';
-import '../models/cliente.dart';
 import '../models/pagamento.dart';
 import '../models/relatorio.dart';
 import '../shared/money.dart';
@@ -40,7 +39,8 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'clientes', label: Text('Por cliente')),
+                  ButtonSegment(value: 'clientes', label: Text('Clientes')),
+                  ButtonSegment(value: 'alunos', label: Text('Alunos')),
                   ButtonSegment(value: 'irpf', label: Text('IRPF')),
                 ],
                 selected: {_secao},
@@ -51,8 +51,13 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
               ),
             ),
             Expanded(
-              child: _secao == 'clientes'
-                  ? _RelatorioPorCliente(relatorios: widget.relatorios, clientes: widget.clientes)
+              child: _secao != 'irpf'
+                  ? _RelatorioPorCliente(
+                      key: ValueKey(_secao), // cada visão guarda os próprios filtros
+                      relatorios: widget.relatorios,
+                      clientes: widget.clientes,
+                      porAluno: _secao == 'alunos',
+                    )
                   : _DemonstrativoIrpf(relatorios: widget.relatorios),
             ),
           ],
@@ -136,9 +141,10 @@ Widget _erro(Object e) => Padding(
 // Relatório por cliente
 
 class _RelatorioPorCliente extends StatefulWidget {
-  const _RelatorioPorCliente({required this.relatorios, required this.clientes});
+  const _RelatorioPorCliente({super.key, required this.relatorios, required this.clientes, this.porAluno = false});
   final RelatoriosRepo relatorios;
   final ClientesRepo clientes;
+  final bool porAluno;
 
   @override
   State<_RelatorioPorCliente> createState() => _RelatorioPorClienteState();
@@ -147,18 +153,26 @@ class _RelatorioPorCliente extends StatefulWidget {
 class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
   var _filtros = FiltrosRelatorio(anoParcela: DateTime.now().year);
   late final Future<List<int>> _anos = widget.relatorios.anosParcela();
-  late Future<RelatorioClientes> _relatorio = widget.relatorios.relatorioClientes(_filtros);
+  late Future<RelatorioClientes> _relatorio = _consultar(_filtros);
+
+  Future<RelatorioClientes> _consultar(FiltrosRelatorio f) =>
+      widget.relatorios.relatorioClientes(f, porAluno: widget.porAluno);
 
   void _aplicar(FiltrosRelatorio filtros) => setState(() {
     _filtros = filtros;
-    _relatorio = widget.relatorios.relatorioClientes(filtros);
+    _relatorio = _consultar(filtros);
   });
 
   Future<void> _abrirFiltros() async {
     final novos = await showModalBottomSheet<FiltrosRelatorio>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _FolhaFiltros(filtros: _filtros, clientes: widget.clientes),
+      builder: (_) => _FolhaFiltros(
+        filtros: _filtros,
+        clientes: widget.clientes,
+        relatorios: widget.relatorios,
+        porAluno: widget.porAluno,
+      ),
     );
     if (novos != null && mounted) _aplicar(novos);
   }
@@ -168,10 +182,12 @@ class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        const Cabecalho(
+        Cabecalho(
           secao: 'ANÁLISE',
-          titulo: 'Relatório por cliente',
-          descricao: 'Pagamentos, saldos e calendário de parcelas de cada cliente.',
+          titulo: widget.porAluno ? 'Relatório por aluno' : 'Relatório por cliente',
+          descricao: widget.porAluno
+              ? 'Pagamentos, saldos e calendário de parcelas de cada aluno, com o responsável.'
+              : 'Pagamentos, saldos e calendário de parcelas de cada cliente.',
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -223,7 +239,9 @@ class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
                     gerar: r == null
                         ? null
                         : () async => gerarRelatorioClientesPdf(r, logo: await _logo(widget.relatorios)),
-                    nome: () => nomeArquivoRelatorioClientes(DateTime.now()),
+                    nome: () => widget.porAluno
+                        ? nomeArquivoRelatorioAlunos(DateTime.now())
+                        : nomeArquivoRelatorioClientes(DateTime.now()),
                     titulo: 'Salvar PDF do relatório',
                   ),
                 ),
@@ -257,7 +275,8 @@ class _RelatorioPorClienteState extends State<_RelatorioPorCliente> {
 FiltrosRelatorio _comAno(FiltrosRelatorio f, int ano) => FiltrosRelatorio(
   anoParcela: ano,
   clienteIds: f.clienteIds,
-  limiteClientes: f.limiteClientes,
+  alunos: f.alunos,
+  limite: f.limite,
   dataInicio: f.dataInicio,
   dataFim: f.dataFim,
   forma: f.forma,
@@ -274,10 +293,10 @@ class _GrupoDoCliente extends StatelessWidget {
   Widget build(BuildContext context) {
     return Superficie(
       children: [
-        Text(grupo.nome, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        if (grupo.cpf.isNotEmpty) Text('CPF ${maskCpf(grupo.cpf)}', style: _pequeno),
+        Text(grupo.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        if (grupo.subtitulo.isNotEmpty) Text(grupo.subtitulo, style: _pequeno),
         const SizedBox(height: 8),
-        _Calendario(grupo.meses, cliente: grupo.nome, ano: ano),
+        _Calendario(grupo.meses, cliente: grupo.titulo, ano: ano),
         for (final r in grupo.recibos) ...[const Divider(height: 24), _ReciboDoRelatorio(r)],
       ],
     );
@@ -410,9 +429,16 @@ class _LinhaPagamento extends StatelessWidget {
 
 /// Os filtros além do ano da parcela. Devolve os filtros novos em "Aplicar".
 class _FolhaFiltros extends StatefulWidget {
-  const _FolhaFiltros({required this.filtros, required this.clientes});
+  const _FolhaFiltros({
+    required this.filtros,
+    required this.clientes,
+    required this.relatorios,
+    required this.porAluno,
+  });
   final FiltrosRelatorio filtros;
   final ClientesRepo clientes;
+  final RelatoriosRepo relatorios;
+  final bool porAluno;
 
   @override
   State<_FolhaFiltros> createState() => _FolhaFiltrosState();
@@ -422,10 +448,12 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
   late Set<int> _clienteIds = {...widget.filtros.clienteIds};
   late String? _inicio = widget.filtros.dataInicio;
   late String? _fim = widget.filtros.dataFim;
+  late Set<String> _alunos = {...widget.filtros.alunos};
+  late final _alunosDoAno = widget.relatorios.alunosDoAno(widget.filtros.anoParcela);
   late String _forma = widget.filtros.forma;
   late String _situacao = widget.filtros.situacao;
   late String _notaFiscal = widget.filtros.notaFiscal;
-  late final _limite = TextEditingController(text: widget.filtros.limiteClientes?.toString() ?? '');
+  late final _limite = TextEditingController(text: widget.filtros.limite?.toString() ?? '');
 
   @override
   void dispose() {
@@ -435,6 +463,7 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
 
   void _limpar() => setState(() {
     _clienteIds = {};
+    _alunos = {};
     _inicio = null;
     _fim = null;
     _forma = 'Todas';
@@ -446,11 +475,47 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
   Future<void> _escolherClientes() async {
     final escolhidos = await showDialog<Set<int>>(
       context: context,
-      builder: (_) => _EscolherClientes(clientes: widget.clientes, selecionados: _clienteIds),
+      builder: (_) => _EscolherVarios<int>(
+        titulo: 'Clientes',
+        dica: 'Buscar por nome ou CPF',
+        vazio: 'Nenhum cliente encontrado.',
+        selecionados: _clienteIds,
+        itens: widget.clientes.listar().then(
+          (lista) => [
+            for (final c in lista)
+              (id: c.id, titulo: c.nome, subtitulo: c.cpf.isEmpty ? null : maskCpf(c.cpf), busca: '${c.nome} ${c.cpf}'),
+          ],
+        ),
+      ),
+    );
+    if (escolhidos == null) return;
+    setState(() {
+      _clienteIds = escolhidos;
+      // Aluno de um cliente que saiu da seleção deixa de valer: não sobra combinação vazia sem motivo.
+      if (escolhidos.isNotEmpty) _alunos.removeWhere((k) => !escolhidos.contains(int.parse(k.split('|').first)));
+    });
+  }
+
+  Future<void> _escolherAlunos() async {
+    final escolhidos = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => _EscolherVarios<String>(
+        titulo: 'Alunos',
+        dica: 'Buscar por aluno ou responsável',
+        vazio: 'Nenhum aluno encontrado neste ano.',
+        selecionados: _alunos,
+        itens: _alunosDoAno.then(
+          (lista) => [
+            for (final a in lista)
+              if (_clienteIds.isEmpty || _clienteIds.contains(a.clienteId))
+                (id: a.chave, titulo: a.nome, subtitulo: a.clienteNome, busca: '${a.nome} ${a.clienteNome}'),
+          ],
+        ),
+      ),
     );
     if (escolhidos != null) {
       setState(() {
-        _clienteIds = escolhidos;
+        _alunos = escolhidos;
       });
     }
   }
@@ -500,6 +565,11 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
                 onPressed: _escolherClientes,
                 child: Text(_clienteIds.isEmpty ? 'Clientes: todos' : 'Clientes: ${_clienteIds.length} selecionado(s)'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _escolherAlunos,
+                child: Text(_alunos.isEmpty ? 'Alunos: todos' : 'Alunos: ${_alunos.length} selecionado(s)'),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -523,9 +593,16 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
               const SizedBox(height: 12),
               TextField(
                 controller: _limite,
+                enabled: _clienteIds.isEmpty && _alunos.isEmpty,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
-                decoration: const InputDecoration(labelText: 'Limite X clientes', hintText: 'Sem limite'),
+                decoration: InputDecoration(
+                  labelText: widget.porAluno ? 'Limite X alunos' : 'Limite X clientes',
+                  hintText: 'Sem limite',
+                  helperText: _clienteIds.isEmpty && _alunos.isEmpty
+                      ? null
+                      : 'O limite não vale com clientes ou alunos selecionados.',
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -534,7 +611,8 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
                   FiltrosRelatorio(
                     anoParcela: widget.filtros.anoParcela,
                     clienteIds: _clienteIds,
-                    limiteClientes: int.tryParse(_limite.text),
+                    alunos: _alunos,
+                    limite: int.tryParse(_limite.text),
                     dataInicio: _inicio,
                     dataFim: _fim,
                     forma: _forma,
@@ -553,19 +631,29 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
   }
 }
 
-/// Seleção de clientes com busca (o seletor "Clientes" do desktop). Nada marcado = todos.
-class _EscolherClientes extends StatefulWidget {
-  const _EscolherClientes({required this.clientes, required this.selecionados});
-  final ClientesRepo clientes;
-  final Set<int> selecionados;
+typedef _Opcao<T> = ({T id, String titulo, String? subtitulo, String busca});
+
+/// Seleção múltipla com busca (o seletor "Clientes" do desktop), usada para clientes e alunos. Nada marcado = todos.
+class _EscolherVarios<T> extends StatefulWidget {
+  const _EscolherVarios({
+    required this.titulo,
+    required this.dica,
+    required this.vazio,
+    required this.itens,
+    required this.selecionados,
+  });
+  final String titulo;
+  final String dica;
+  final String vazio;
+  final Future<List<_Opcao<T>>> itens;
+  final Set<T> selecionados;
 
   @override
-  State<_EscolherClientes> createState() => _EscolherClientesState();
+  State<_EscolherVarios<T>> createState() => _EscolherVariosState<T>();
 }
 
-class _EscolherClientesState extends State<_EscolherClientes> {
+class _EscolherVariosState<T> extends State<_EscolherVarios<T>> {
   late final _marcados = {...widget.selecionados};
-  late final Future<List<Cliente>> _todos = widget.clientes.listar();
   final _busca = TextEditingController();
 
   @override
@@ -577,7 +665,7 @@ class _EscolherClientesState extends State<_EscolherClientes> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Clientes'),
+      title: Text(widget.titulo),
       content: SizedBox(
         width: double.maxFinite,
         height: 360,
@@ -585,38 +673,38 @@ class _EscolherClientesState extends State<_EscolherClientes> {
           children: [
             TextField(
               controller: _busca,
-              decoration: const InputDecoration(hintText: 'Buscar por nome ou CPF', prefixIcon: Icon(Icons.search)),
+              decoration: InputDecoration(hintText: widget.dica, prefixIcon: const Icon(Icons.search)),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: FutureBuilder<List<Cliente>>(
-                future: _todos,
+              child: FutureBuilder<List<_Opcao<T>>>(
+                future: widget.itens,
                 builder: (context, snap) {
                   if (snap.hasError) return _erro(snap.error!);
                   if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-                  final termo = _busca.text.trim().toLowerCase();
+                  final termo = normalizarNome(_busca.text.trim());
                   final digitos = digitsOnly(termo);
                   final visiveis = [
-                    for (final c in snap.data!)
+                    for (final o in snap.data!)
                       if (termo.isEmpty ||
-                          c.nome.toLowerCase().contains(termo) ||
-                          (digitos.isNotEmpty && c.cpf.contains(digitos)))
-                        c,
+                          normalizarNome(o.busca).contains(termo) ||
+                          (digitos.isNotEmpty && o.busca.contains(digitos)))
+                        o,
                   ];
-                  if (visiveis.isEmpty) return const Center(child: Text('Nenhum cliente encontrado.', style: _apoio));
+                  if (visiveis.isEmpty) return Center(child: Text(widget.vazio, style: _apoio));
                   return ListView(
                     children: [
-                      for (final c in visiveis)
+                      for (final o in visiveis)
                         CheckboxListTile(
-                          value: _marcados.contains(c.id),
-                          title: Text(c.nome),
-                          subtitle: c.cpf.isEmpty ? null : Text(maskCpf(c.cpf)),
+                          value: _marcados.contains(o.id),
+                          title: Text(o.titulo),
+                          subtitle: o.subtitulo == null ? null : Text(o.subtitulo!),
                           onChanged: (v) => setState(() {
                             if (v ?? false) {
-                              _marcados.add(c.id);
+                              _marcados.add(o.id);
                             } else {
-                              _marcados.remove(c.id);
+                              _marcados.remove(o.id);
                             }
                           }),
                         ),

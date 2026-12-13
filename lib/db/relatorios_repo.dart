@@ -2,7 +2,6 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/pagamento.dart';
 import '../models/relatorio.dart';
-import '../shared/transport_description.dart';
 import 'database.dart';
 
 /// Portes do annualTaxRepository e do customerReportRepository do desktop. Sem o "valor pago sem
@@ -15,7 +14,7 @@ class RelatoriosRepo {
   Future<List<ReciboRelatorio>> _recibos() async {
     final rows = await db.rawQuery('''
       SELECT r.id, r.cliente_id, c.nome AS cliente_nome, c.cpf AS cliente_cpf, r.descricao, r.criado_em,
-             r.valor_total, r.nota_fiscal_emitida, r.parcela_mes, r.parcela_ano,
+             r.valor_total, r.nota_fiscal_emitida, r.parcela_mes, r.parcela_ano, r.parcela_nome_aluno,
              p.id AS pagamento_id, p.data_pagamento, p.valor AS pagamento_valor, p.forma_pagamento
         FROM recibos r
         JOIN clientes c ON c.id = r.cliente_id
@@ -101,19 +100,44 @@ class RelatoriosRepo {
     return anos.toList()..sort((a, b) => b - a);
   }
 
-  Future<RelatorioClientes> relatorioClientes(FiltrosRelatorio f) async {
+  /// Alunos com recibo de parcela no ano, para o filtro (ordem: aluno, depois responsável).
+  Future<List<AlunoRelatorio>> alunosDoAno(int ano) async {
+    final alunos = <String, AlunoRelatorio>{};
+    for (final r in await _recibos()) {
+      if (r.parcelaAno != ano) continue;
+      final chave = chaveAluno(r.clienteId, r.aluno);
+      alunos.putIfAbsent(
+        chave,
+        () => (
+          chave: chave,
+          nome: r.aluno.isEmpty ? alunoNaoInformado : r.aluno,
+          clienteId: r.clienteId,
+          clienteNome: r.clienteNome,
+        ),
+      );
+    }
+    return alunos.values.toList()..sort(
+      (a, b) => _ordemNome(a.nome, b.nome) != 0 ? _ordemNome(a.nome, b.nome) : _ordemNome(a.clienteNome, b.clienteNome),
+    );
+  }
+
+  /// Relatório agrupado por cliente ou, com [porAluno], por aluno (responsável + nome do aluno).
+  /// Clientes e alunos selecionados se combinam; com alguma seleção o limite não vale.
+  Future<RelatorioClientes> relatorioClientes(FiltrosRelatorio f, {bool porAluno = false}) async {
     _validar(f);
     final temPeriodo = f.dataInicio != null || f.dataFim != null;
     bool noPeriodo(String data) =>
         (f.dataInicio == null || data.compareTo(f.dataInicio!) >= 0) &&
         (f.dataFim == null || data.compareTo(f.dataFim!) <= 0);
+    String chave(ReciboRelatorio r) => porAluno ? chaveAluno(r.clienteId, r.aluno) : '${r.clienteId}';
 
-    // Base: ano da parcela, nota fiscal e clientes (também usada no calendário de 12 meses).
+    // Base: ano da parcela, nota fiscal, clientes e alunos (também usada no calendário de 12 meses).
     final base = [
       for (final r in await _recibos())
         if (r.parcelaAno == f.anoParcela &&
             (f.notaFiscal == 'todas' || r.notaFiscal == (f.notaFiscal == 'com')) &&
-            (f.clienteIds.isEmpty || f.clienteIds.contains(r.clienteId)))
+            (f.clienteIds.isEmpty || f.clienteIds.contains(r.clienteId)) &&
+            (f.alunos.isEmpty || f.alunos.contains(chaveAluno(r.clienteId, r.aluno))))
           r,
     ];
 
@@ -133,12 +157,13 @@ class RelatoriosRepo {
     }
     filtrados.sort(_ordemReferencia);
 
-    // Ranking pelo pago no período, para o "Limite X clientes".
-    final pagos = <int, int>{};
-    final nomes = <int, String>{};
+    // Ranking pelo pago no período, para o "Limite X" (só sem seleção de clientes ou alunos).
+    final pagos = <String, int>{};
+    final nomes = <String, String>{};
     for (final r in filtrados) {
-      pagos[r.clienteId] = (pagos[r.clienteId] ?? 0) + r.pagamentosFiltrados.fold(0, (s, p) => s + p.valor);
-      nomes[r.clienteId] = r.clienteNome;
+      final k = chave(r);
+      pagos[k] = (pagos[k] ?? 0) + r.pagamentosFiltrados.fold(0, (s, p) => s + p.valor);
+      nomes[k] = porAluno ? '${r.aluno.isEmpty ? alunoNaoInformado : r.aluno} ${r.clienteNome}' : r.clienteNome;
     }
     final ranking = pagos.keys.toList()
       ..sort(
@@ -146,33 +171,44 @@ class RelatoriosRepo {
             ? pagos[b]! - pagos[a]!
             : _ordemNome(nomes[a]!, nomes[b]!) != 0
             ? _ordemNome(nomes[a]!, nomes[b]!)
-            : a - b,
+            : a.compareTo(b),
       );
-    final incluidos = f.limiteClientes == null ? ranking : ranking.take(f.limiteClientes!).toList();
-    final posicao = {for (final (i, id) in incluidos.indexed) id: i};
+    final limite = f.limiteAplicado;
+    final incluidos = limite == null ? ranking : ranking.take(limite).toList();
+    final posicao = {for (final (i, k) in incluidos.indexed) k: i};
     final recibos = [
       for (final r in filtrados)
-        if (posicao.containsKey(r.clienteId)) r,
+        if (posicao.containsKey(chave(r))) r,
     ];
-    if (f.limiteClientes != null) {
+    if (limite != null || porAluno) {
+      // Com limite, na ordem do ranking; por aluno, os grupos seguem a ordem alfabética do aluno.
+      int ordem(ReciboRelatorio r) => limite != null ? posicao[chave(r)]! : 0;
       recibos.sort(
-        (a, b) => posicao[a.clienteId]! != posicao[b.clienteId]!
-            ? posicao[a.clienteId]! - posicao[b.clienteId]!
+        (a, b) => ordem(a) != ordem(b)
+            ? ordem(a) - ordem(b)
+            : porAluno && limite == null && nomes[chave(a)] != nomes[chave(b)]
+            ? _ordemNome(nomes[chave(a)]!, nomes[chave(b)]!)
             : _ordemReferencia(a, b),
       );
     }
 
-    final relatorio = RelatorioClientes(f);
-    final grupos = <int, GrupoCliente>{};
+    final relatorio = RelatorioClientes(f, porAluno: porAluno);
+    final grupos = <String, GrupoCliente>{};
     for (final r in recibos) {
-      grupos.putIfAbsent(r.clienteId, () => GrupoCliente(r.clienteId, r.clienteNome, r.clienteCpf)).recibos.add(r);
+      grupos
+          .putIfAbsent(
+            chave(r),
+            () => GrupoCliente(r.clienteId, r.clienteNome, r.clienteCpf, aluno: porAluno ? r.aluno : null),
+          )
+          .recibos
+          .add(r);
       relatorio.contratado.somar(r.notaFiscal, r.valorTotal);
       relatorio.pagoNoPeriodo.somar(r.notaFiscal, r.pagamentosFiltrados.fold(0, (s, p) => s + p.valor));
       relatorio.emAberto.somar(r.notaFiscal, r.falta);
     }
-    // Calendário: todos os recibos do ano do cliente; um mês com algum saldo fica pendente.
+    // Calendário: todos os recibos do ano do grupo; um mês com algum saldo fica pendente.
     for (final r in base) {
-      final grupo = grupos[r.clienteId];
+      final grupo = grupos[chave(r)];
       if (grupo == null) continue;
       final atual = grupo.meses[r.parcelaMes - 1];
       grupo.meses[r.parcelaMes - 1] = atual == SituacaoMes.pendente || r.falta > 0
@@ -186,7 +222,8 @@ class RelatoriosRepo {
   void _validar(FiltrosRelatorio f) {
     if (f.anoParcela < 1900 || f.anoParcela > 9999) throw DpayErro('Selecione um ano de parcela válido.');
     if (f.clienteIds.length > 500) throw DpayErro('A seleção de clientes é inválida ou excede o limite.');
-    final limite = f.limiteClientes;
+    if (f.alunos.length > 500) throw DpayErro('A seleção de alunos é inválida ou excede o limite.');
+    final limite = f.limite;
     if (limite != null && (limite < 1 || limite > 500)) {
       throw DpayErro('O limite deve ser um número inteiro entre 1 e 500.');
     }
@@ -217,10 +254,7 @@ int _ordemReferencia(ReciboRelatorio a, ReciboRelatorio b) {
 }
 
 /// Ordem alfabética sem diferenciar acento nem maiúscula (o localeCompare pt-BR do desktop).
-int _ordemNome(String a, String b) {
-  String chave(String s) => s.toLowerCase().split('').map((c) => acentos[c] ?? c).join();
-  return chave(a).compareTo(chave(b));
-}
+int _ordemNome(String a, String b) => normalizarNome(a).compareTo(normalizarNome(b));
 
 ReciboRelatorio _recibo(Map<String, Object?> row, List<Pagamento> pagamentos) {
   final criado = DateTime.parse(row['criado_em'] as String).toLocal(); // gravado em UTC
@@ -229,6 +263,7 @@ ReciboRelatorio _recibo(Map<String, Object?> row, List<Pagamento> pagamentos) {
     clienteId: row['cliente_id'] as int,
     clienteNome: row['cliente_nome'] as String,
     clienteCpf: row['cliente_cpf'] as String,
+    aluno: (row['parcela_nome_aluno'] as String? ?? '').trim(),
     descricao: row['descricao'] as String,
     criadoEm: criado,
     valorTotal: row['valor_total'] as int,

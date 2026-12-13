@@ -155,13 +155,13 @@ void main() {
       expect(ids(await rel(const FiltrosRelatorio(anoParcela: 2027, situacao: 'quitado'))), [r2]);
       expect(ids(await rel(const FiltrosRelatorio(anoParcela: 2027, notaFiscal: 'com'))), [r3]);
       expect(ids(await rel(FiltrosRelatorio(anoParcela: 2027, clienteIds: {ana}))), [r3]);
-      expect(ids(await rel(const FiltrosRelatorio(anoParcela: 2027, limiteClientes: 1))), [r2]); // Bia pagou mais
+      expect(ids(await rel(const FiltrosRelatorio(anoParcela: 2027, limite: 1))), [r2]); // Bia pagou mais
       expect(r1, isNot(r2));
     });
 
     test('validações com as mensagens do desktop', () async {
       await expectLater(
-        rel(const FiltrosRelatorio(anoParcela: 2027, limiteClientes: 0)),
+        rel(const FiltrosRelatorio(anoParcela: 2027, limite: 0)),
         erro('O limite deve ser um número inteiro entre 1 e 500.'),
       );
       await expectLater(
@@ -181,9 +181,115 @@ void main() {
 
     test('filtros ativos para o botão "Filtros (n)"', () {
       expect(const FiltrosRelatorio(anoParcela: 2027).ativos, 0);
+      expect(const FiltrosRelatorio(anoParcela: 2027, forma: 'Pix', dataInicio: '2027-01-01', limite: 3).ativos, 3);
+    });
+  });
+  group('relatório por aluno', () {
+    late int carla;
+    late int dani;
+
+    setUp(() async {
+      final clientes = ClientesRepo(db);
+      final recibos = RecibosRepo(db);
+      carla = await clientes.criar(nome: 'Carla');
+      dani = await clientes.criar(nome: 'Dani');
+      // Carla tem dois alunos (João escrito de dois jeitos) e um recibo sem aluno; Dani também tem um João.
+      await salvarRecibo(
+        recibos,
+        clienteId: carla,
+        aluno: 'João',
+        total: 10000,
+        mes: 1,
+        ano: 2028,
+        pagamentos: [pagamento(10000, data: '2028-01-10')],
+      );
+      await salvarRecibo(recibos, clienteId: carla, aluno: ' JOAO ', total: 10000, mes: 2, ano: 2028);
+      await salvarRecibo(
+        recibos,
+        clienteId: carla,
+        aluno: 'Maria',
+        total: 20000,
+        mes: 1,
+        ano: 2028,
+        pagamentos: [pagamento(5000, data: '2028-01-10')],
+      );
+      await salvarRecibo(recibos, clienteId: carla, aluno: '', total: 7000, mes: 3, ano: 2028);
+      await salvarRecibo(
+        recibos,
+        clienteId: dani,
+        aluno: 'João',
+        total: 30000,
+        mes: 1,
+        ano: 2028,
+        pagamentos: [pagamento(30000, data: '2028-01-12')],
+      );
+    });
+
+    Future<RelatorioClientes> porAluno(FiltrosRelatorio f) => relatorios.relatorioClientes(f, porAluno: true);
+    List<String> grupos(RelatorioClientes r) => [for (final g in r.grupos) '${g.aluno}/${g.nome}'];
+
+    test('agrupa por responsável + aluno, sem diferenciar acento nem maiúscula', () async {
+      final r = await porAluno(const FiltrosRelatorio(anoParcela: 2028));
+      expect(grupos(r), ['/Carla', 'João/Carla', 'João/Dani', 'Maria/Carla']);
+      final joaoCarla = r.grupos[1];
+      expect(joaoCarla.recibos.length, 2);
       expect(
-        const FiltrosRelatorio(anoParcela: 2027, forma: 'Pix', dataInicio: '2027-01-01', limiteClientes: 3).ativos,
-        3,
+        (joaoCarla.meses[0], joaoCarla.meses[1], joaoCarla.meses[2]),
+        (SituacaoMes.quitado, SituacaoMes.pendente, SituacaoMes.semRecibo),
+      );
+      expect(r.contratado.total, 77000); // os totais batem com a visão por cliente
+      expect((await relatorios.relatorioClientes(const FiltrosRelatorio(anoParcela: 2028))).contratado.total, 77000);
+    });
+
+    test('filtros de cliente e aluno combinados, nas duas visões', () async {
+      final joaoCarla = chaveAluno(carla, 'Joao');
+      expect(grupos(await porAluno(FiltrosRelatorio(anoParcela: 2028, clienteIds: {carla}))), [
+        '/Carla',
+        'João/Carla',
+        'Maria/Carla',
+      ]);
+      expect(grupos(await porAluno(FiltrosRelatorio(anoParcela: 2028, alunos: {joaoCarla}))), ['João/Carla']);
+
+      // Visão por cliente com um aluno: só os recibos dele, e o calendário só com eles.
+      final c = await relatorios.relatorioClientes(FiltrosRelatorio(anoParcela: 2028, alunos: {joaoCarla}));
+      expect(c.grupos.single.nome, 'Carla');
+      expect(c.grupos.single.recibos.length, 2);
+      expect(c.grupos.single.meses[2], SituacaoMes.semRecibo); // o recibo sem aluno de março ficou de fora
+      expect(c.contratado.total, 20000);
+
+      // Cliente e aluno de outro cliente: nada.
+      expect(
+        grupos(await porAluno(FiltrosRelatorio(anoParcela: 2028, clienteIds: {dani}, alunos: {joaoCarla}))),
+        isEmpty,
+      );
+    });
+
+    test('a seleção ganha do limite; sem seleção o limite corta pelo maior pago', () async {
+      expect(grupos(await porAluno(const FiltrosRelatorio(anoParcela: 2028, limite: 1))), ['João/Dani']);
+      expect(grupos(await porAluno(FiltrosRelatorio(anoParcela: 2028, limite: 1, clienteIds: {carla}))).length, 3);
+      final dois = {chaveAluno(carla, 'Maria'), chaveAluno(dani, 'João')};
+      expect(grupos(await porAluno(FiltrosRelatorio(anoParcela: 2028, limite: 1, alunos: dois))), [
+        'João/Dani',
+        'Maria/Carla',
+      ]);
+      expect(
+        FiltrosRelatorio(anoParcela: 2028, limite: 1, clienteIds: {carla}).descricaoFiltros,
+        isNot(contains('Top')),
+      );
+      expect(const FiltrosRelatorio(anoParcela: 2028, limite: 1).descricaoFiltros, contains('Top 1'));
+    });
+
+    test('alunos do ano para o filtro, com o responsável e "Aluno não informado"', () async {
+      final alunos = await relatorios.alunosDoAno(2028);
+      expect(
+        [for (final a in alunos) '${a.nome}/${a.clienteNome}'],
+        ['$alunoNaoInformado/Carla', 'João/Carla', 'João/Dani', 'Maria/Carla'],
+      );
+      expect(alunos[1].chave, chaveAluno(carla, 'joão'));
+      expect(await relatorios.alunosDoAno(2031), isEmpty);
+      await expectLater(
+        relatorios.relatorioClientes(FiltrosRelatorio(anoParcela: 2028, alunos: {for (var i = 0; i < 501; i++) '$i'})),
+        erro('A seleção de alunos é inválida ou excede o limite.'),
       );
     });
   });

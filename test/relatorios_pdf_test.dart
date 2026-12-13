@@ -32,6 +32,7 @@ void main() {
     final agora = DateTime(2027, 1, 2, 3, 4, 5);
     expect(nomeArquivoRelatorioClientes(agora), 'relatorio_clientes_20270102030405.pdf');
     expect(nomeArquivoIrpf(2026, agora), 'demonstrativo_irpf_2026_20270102030405.pdf');
+    expect(nomeArquivoRelatorioAlunos(agora), 'relatorio_alunos_20270102030405.pdf');
   });
 
   test('gera os dois PDFs com acentos, emoji e caracteres fora do Latin-1', () async {
@@ -47,6 +48,8 @@ void main() {
     await salvarRecibo(recibos, clienteId: id, mes: 4, ano: 2027); // sem pagamentos
     final r = await relatorios.relatorioClientes(const FiltrosRelatorio(anoParcela: 2027));
     expect(ehPdf(await gerarRelatorioClientesPdf(r)), isTrue);
+    final porAluno = await relatorios.relatorioClientes(const FiltrosRelatorio(anoParcela: 2027), porAluno: true);
+    expect(ehPdf(await gerarRelatorioClientesPdf(porAluno)), isTrue);
     expect(ehPdf(await gerarDemonstrativoIrpfPdf(await relatorios.demonstrativoIrpf(2027))), isTrue);
   });
 

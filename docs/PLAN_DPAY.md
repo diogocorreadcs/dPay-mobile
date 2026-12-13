@@ -33,6 +33,8 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 - CPF e telefone são gravados só com dígitos e formatados na exibição.
 - A busca e os filtros da lista de recibos são feitos na tela, sobre `listar()`, como no desktop.
 - Fonte do sistema, sem fonte embutida no APK.
+- **Relatório por aluno sem migração:** o aluno já está em `recibos.parcela_nome_aluno` (v2). Um aluno é o responsável + o nome sem acento e sem maiúsculas; recibo sem aluno vira "Aluno não informado" daquele responsável. Filtros de clientes e de alunos se combinam nas visões Clientes e Alunos.
+- **A seleção ganha do limite:** com clientes ou alunos selecionados, o "Limite X" não é aplicado (no desktop o Top N vale dentro da seleção).
 - **PDFs só com a logo da empresa:** sem logo cadastrada (ou com o arquivo sumido ou inválido), o cabeçalho sai sem imagem. Diferente do desktop, a marca do dPay nunca entra como substituta.
 - **Pacotes novos só na etapa que exige**, avaliados caso a caso antes de instalar.
 - Migrações: acrescentar a próxima versão na lista `_migracoes` de `database.dart`; nunca editar uma versão já instalada. Cada migração ganha um teste que parte da versão anterior.

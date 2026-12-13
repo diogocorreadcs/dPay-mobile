@@ -26,7 +26,7 @@ O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocor
 - **Assinaturas:** marcação de "Empresa assinou" e "Cliente assinou", com o cliente desenhando a assinatura na tela. Recibo assinado fica travado para edição.
 - **PDF do recibo:** A4 com logo, dados da empresa e do cliente, extrato e assinaturas, para compartilhar ou salvar.
 - **Clientes:** cadastro com CPF opcional validado, máscaras, resumo de recibos e saldo em aberto. A exclusão é bloqueada quando o cliente tem recibos.
-- **Relatórios:** relatório por cliente com filtros (ano da parcela, clientes, período, forma de pagamento, situação, nota fiscal e limite) e calendário de 12 meses, e **demonstrativo IRPF** anual com contratado, recebido e saldo separados por nota fiscal. Os dois saem em PDF, e o IRPF também em texto ("Copiar resumo").
+- **Relatórios:** relatório por cliente e **por aluno** (com o responsável), com filtros combinados (ano da parcela, clientes, alunos, período, forma de pagamento, situação, nota fiscal e limite) e calendário de 12 meses, e **demonstrativo IRPF** anual com contratado, recebido e saldo separados por nota fiscal. Os dois saem em PDF, e o IRPF também em texto ("Copiar resumo").
 - **Empresa:** perfil com nome, razão social, CNPJ, telefone, logo e assinatura (enviada ou desenhada). Sem logo cadastrada, os PDFs saem com o cabeçalho sem imagem.
 - **Backup:** exportação e restauração em `.zip` (banco e imagens), com validação completa do arquivo, cópia de segurança antes de restaurar e volta automática em caso de falha.
 
