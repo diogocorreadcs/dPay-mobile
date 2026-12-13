@@ -96,7 +96,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
               itemCount: filtrados.length + 1,
               itemBuilder: (context, i) => i == 0
                   ? _topo(todos, filtrados.isEmpty)
-                  : _ItemRecibo(
+                  : ItemRecibo(
                       recibo: filtrados[i - 1],
                       onVisualizar: () => _visualizar(filtrados[i - 1]),
                       onEditar: () => _editar(filtrados[i - 1]),
@@ -217,8 +217,8 @@ class _RecibosScreenState extends State<RecibosScreen> {
   }
 }
 
-class _ItemRecibo extends StatelessWidget {
-  const _ItemRecibo({required this.recibo, required this.onVisualizar, required this.onEditar});
+class ItemRecibo extends StatelessWidget {
+  const ItemRecibo({super.key, required this.recibo, required this.onVisualizar, required this.onEditar});
   final Recibo recibo;
   final VoidCallback onVisualizar;
   final VoidCallback onEditar;

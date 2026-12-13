@@ -8,6 +8,7 @@ import '../shared/money.dart';
 import '../shared/validation.dart';
 import '../theme.dart';
 import '../widgets/pagina.dart';
+import 'cliente_screen.dart';
 import 'recibo_editor_screen.dart';
 
 class ClientesScreen extends StatefulWidget {
@@ -36,11 +37,21 @@ class _ClientesScreenState extends State<ClientesScreen> {
   Future<void> _abrirDialogo([Cliente? cliente]) async {
     final mensagem = await showDialog<String>(
       context: context,
-      builder: (_) => _ClienteDialog(clientes: widget.clientes, cliente: cliente),
+      builder: (_) => ClienteDialog(clientes: widget.clientes, cliente: cliente),
     );
     if (mensagem == null || !mounted) return;
     _recarregar();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensagem)));
+  }
+
+  Future<void> _abrirFicha(Cliente c) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ClienteScreen(cliente: c, clientes: widget.clientes, recibos: widget.recibos),
+      ),
+    );
+    if (mounted) _recarregar(); // pode ter editado, excluído ou criado recibos lá dentro
   }
 
   Future<void> _criarRecibo(Cliente c) async {
@@ -148,22 +159,22 @@ class _ClientesScreenState extends State<ClientesScreen> {
         ),
       ),
       trailing: FilledButton(onPressed: () => _criarRecibo(c), style: botaoCompacto, child: const Text('Criar recibo')),
-      onTap: () => _abrirDialogo(c),
+      onTap: () => _abrirFicha(c),
     );
   }
 }
 
 /// Cadastro e edição. Devolve a mensagem de sucesso, ou null se cancelado.
-class _ClienteDialog extends StatefulWidget {
-  const _ClienteDialog({required this.clientes, this.cliente});
+class ClienteDialog extends StatefulWidget {
+  const ClienteDialog({super.key, required this.clientes, this.cliente});
   final ClientesRepo clientes;
   final Cliente? cliente; // null = novo
 
   @override
-  State<_ClienteDialog> createState() => _ClienteDialogState();
+  State<ClienteDialog> createState() => _ClienteDialogState();
 }
 
-class _ClienteDialogState extends State<_ClienteDialog> {
+class _ClienteDialogState extends State<ClienteDialog> {
   late final _nome = TextEditingController(text: widget.cliente?.nome);
   late final _cpf = TextEditingController(text: maskCpf(widget.cliente?.cpf ?? ''));
   late final _telefone = TextEditingController(text: maskPhone(widget.cliente?.telefone ?? ''));

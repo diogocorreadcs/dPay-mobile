@@ -36,8 +36,11 @@ class RecibosRepo {
   final Database db;
 
   /// Todos os recibos, mais novos primeiro. Busca e filtros são feitos na tela, como no desktop.
-  Future<List<Recibo>> listar() async {
-    final rows = await db.rawQuery('$_selectRecibos ORDER BY criado_em DESC, id DESC');
+  /// Mais novos primeiro; com [clienteId], só os recibos desse cliente (histórico da ficha).
+  Future<List<Recibo>> listar({int? clienteId}) async {
+    final rows = clienteId == null
+        ? await db.rawQuery('$_selectRecibos ORDER BY criado_em DESC, id DESC')
+        : await db.rawQuery('$_selectRecibos WHERE cliente_id = ? ORDER BY criado_em DESC, id DESC', [clienteId]);
     return rows.map(Recibo.fromMap).toList();
   }
 
