@@ -34,6 +34,58 @@ void main() {
 
   Finder campo(String rotulo) => find.widgetWithText(TextField, rotulo);
 
+  testWidgets('lista: busca por aluno, filtros de cliente e aluno, Com saldo e aviso de backup', (tester) async {
+    await preparar(tester);
+    await tester.runAsync(() async {
+      final bia = await clientes.criar(nome: 'Bia');
+      await salvarRecibo(recibos, clienteId: clienteId, descricao: 'Pedro da Ana', aluno: 'Pedro');
+      await salvarRecibo(
+        recibos,
+        clienteId: clienteId,
+        descricao: 'Lia da Ana',
+        aluno: 'Lía',
+        pagamentos: [pagamento(30000)],
+      );
+      await salvarRecibo(recibos, clienteId: bia, descricao: 'Pedro da Bia', aluno: 'Pedro');
+    });
+    var irParaBackup = 0;
+    await abrir(tester, RecibosScreen(recibos: recibos, clientes: clientes, aoIrParaBackup: () => irParaBackup++));
+
+    // Nunca houve backup: o aviso leva à aba Empresa.
+    await tester.tap(find.text('Nenhum backup exportado ainda. Toque para fazer o primeiro.'));
+    expect(irParaBackup, 1);
+
+    await tester.enterText(campo('Buscar recibos'), 'lia'); // sem acento acha "Lía"
+    await tester.pump();
+    expect(find.text('Lia da Ana'), findsOneWidget);
+    expect(find.text('Pedro da Ana'), findsNothing);
+    await tester.enterText(campo('Buscar recibos'), '');
+    await tester.pump();
+
+    // Aluno com o mesmo nome em clientes diferentes são alunos diferentes.
+    await tester.tap(find.text('Todos os alunos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pedro · Bia').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Pedro da Bia'), findsOneWidget);
+    expect(find.text('Pedro da Ana'), findsNothing);
+
+    // Trocar para um cliente sem esse aluno limpa o aluno.
+    await tester.tap(find.text('Todos os clientes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ana').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Todos os alunos'), findsOneWidget);
+    expect(find.text('Pedro da Ana'), findsOneWidget);
+    expect(find.text('Lia da Ana'), findsOneWidget);
+    expect(find.text('Pedro da Bia'), findsNothing);
+
+    await tester.tap(find.text('Com saldo')); // aplica "Em aberto"
+    await tester.pump();
+    expect(find.text('Lia da Ana'), findsNothing);
+    expect(find.text('Pedro da Ana'), findsOneWidget);
+  });
+
   testWidgets('lista: filtros de situação, NF, busca e código do recibo', (tester) async {
     await preparar(tester);
     await tester.runAsync(() async {
@@ -54,7 +106,7 @@ void main() {
     expect(find.text('RECIBO 00001'), findsOneWidget);
     expect(find.textContaining('Parcela: Março de 2026'), findsNWidgets(2));
 
-    await tester.tap(find.text('Pendentes'));
+    await tester.tap(find.descendant(of: find.byType(SegmentedButton<String>), matching: find.text('Em aberto')));
     await tester.pump();
     expect(find.text('Recibo quitado'), findsNothing);
 

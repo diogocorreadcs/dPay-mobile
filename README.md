@@ -21,14 +21,14 @@ O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocor
 
 ### Funcionalidades
 
-- Operação financeira e armazenamento **100% local e offline**. A internet só é usada quando você toca em **Buscar atualizações**, para consultar a última release no GitHub e abrir o download do APK no navegador.
-- **Recibos:** código `RECIBO 00001`, busca, filtros por situação, ano da parcela e nota fiscal, editor em tela cheia com assistente de parcela (aluno, mês e ano), extrato de pagamentos e resumo Total / Pago / Falta, além de **Repetir próximo mês**.
+- Operação financeira e armazenamento **100% local e offline**. A internet só é usada quando você toca em **Buscar atualizações**, para consultar a última release no GitHub e abrir o download do APK no navegador. Os botões de WhatsApp só abrem o app do WhatsApp com a conversa do cliente.
+- **Recibos:** código `RECIBO 00001`, busca por cliente, aluno ou descrição, filtros por cliente, aluno, situação (Todos / Em aberto / Quitados), ano da parcela e nota fiscal, editor em tela cheia com assistente de parcela (aluno, mês e ano), extrato de pagamentos e resumo Total / Pago / Falta, além de **Repetir próximo mês** e do resumo do recibo enviado pelo **WhatsApp** do cliente.
 - **Assinaturas:** marcação de "Empresa assinou" e "Cliente assinou", com o cliente desenhando a assinatura na tela. Recibo assinado fica travado para edição.
 - **PDF do recibo:** A4 com logo, dados da empresa e do cliente, extrato e assinaturas, para compartilhar ou salvar.
-- **Clientes:** cadastro com CPF opcional validado, máscaras, resumo de recibos e saldo em aberto. A exclusão é bloqueada quando o cliente tem recibos.
+- **Clientes:** cadastro com CPF opcional validado, máscaras, resumo de recibos e saldo em aberto e **ficha do cliente** com histórico de recibos, **Novo recibo** e conversa no WhatsApp. A exclusão é bloqueada quando o cliente tem recibos.
 - **Relatórios:** relatório por cliente e **por aluno** (com o responsável), com filtros combinados (ano da parcela, clientes, alunos, período, forma de pagamento, situação, nota fiscal e limite) e calendário de 12 meses, e **demonstrativo IRPF** anual com contratado, recebido e saldo separados por nota fiscal. Os dois saem em PDF, e o IRPF também em texto ("Copiar resumo").
 - **Empresa:** perfil com nome, razão social, CNPJ, telefone, logo e assinatura (enviada ou desenhada). Sem logo cadastrada, os PDFs saem com o cabeçalho sem imagem.
-- **Backup:** exportação e restauração em `.zip` (banco e imagens), com validação completa do arquivo, cópia de segurança antes de restaurar e volta automática em caso de falha.
+- **Backup:** exportação e restauração em `.zip` (banco e imagens), com validação completa do arquivo, cópia de segurança antes de restaurar e volta automática em caso de falha. A lista de recibos lembra de fazer backup quando o último passou de 30 dias.
 
 ---
 

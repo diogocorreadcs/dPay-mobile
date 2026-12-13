@@ -368,7 +368,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     final dias = DateTime.now().difference(ultimo).inDays;
     final hora = '${ultimo.hour.toString().padLeft(2, '0')}:${ultimo.minute.toString().padLeft(2, '0')}';
     return Text(
-      'Último backup exportado em ${dataBr(dataIso(ultimo))} $hora${dias > 30 ? ' · mais de 30 dias' : ''}',
+      'Último backup exportado em ${dataBr(dataIso(ultimo))} $hora · ${haDias(dias)}',
       style: TextStyle(color: dias > 30 ? corPendente : corTextoSecundario),
     );
   }

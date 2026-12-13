@@ -46,8 +46,9 @@ class Cabecalho extends StatelessWidget {
 /// Faixa de indicadores no topo das listas (ex.: "Clientes na lista", "Saldo em aberto").
 /// Com mais de 3, vira uma grade de 2 colunas (4 valores lado a lado não cabem num celular).
 class Indicadores extends StatelessWidget {
-  const Indicadores(this.itens, {super.key});
+  const Indicadores(this.itens, {super.key, this.aoTocar = const {}});
   final List<(String rotulo, String valor, Color? cor)> itens;
+  final Map<String, VoidCallback> aoTocar; // pelo rótulo: indicador que aplica um filtro
 
   @override
   Widget build(BuildContext context) {
@@ -65,20 +66,23 @@ class Indicadores extends StatelessWidget {
           for (final (rotulo, valor, cor) in itens)
             FractionallySizedBox(
               widthFactor: itens.length > 3 ? 1 / 2 : 1 / itens.length,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(rotulo, style: const TextStyle(color: corTextoSecundario, fontSize: 12)),
-                  Text(
-                    valor,
-                    style: TextStyle(
-                      color: cor ?? corTexto,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: numerosTabulares,
+              child: InkWell(
+                onTap: aoTocar[rotulo],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(rotulo, style: const TextStyle(color: corTextoSecundario, fontSize: 12)),
+                    Text(
+                      valor,
+                      style: TextStyle(
+                        color: cor ?? corTexto,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: numerosTabulares,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],
@@ -106,6 +110,9 @@ class Superficie extends StatelessWidget {
     );
   }
 }
+
+/// "hoje", "há 1 dia", "há 12 dias".
+String haDias(int dias) => dias <= 0 ? 'hoje' : (dias == 1 ? 'há 1 dia' : 'há $dias dias');
 
 /// Aplica uma máscara (maskCpf, maskPhone, maskCnpj) enquanto digita.
 class Mascara extends TextInputFormatter {

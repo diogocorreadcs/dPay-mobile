@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../db/clientes_repo.dart';
+import '../db/backup.dart';
 import '../db/database.dart';
 import '../db/recibos_repo.dart';
 import '../models/recibo.dart';
+import '../models/relatorio.dart';
 import '../shared/money.dart';
 import '../theme.dart';
 import '../widgets/pagina.dart';
@@ -11,9 +13,10 @@ import 'recibo_editor_screen.dart';
 import 'recibo_visualizacao_screen.dart';
 
 class RecibosScreen extends StatefulWidget {
-  const RecibosScreen({super.key, required this.recibos, required this.clientes});
+  const RecibosScreen({super.key, required this.recibos, required this.clientes, this.aoIrParaBackup});
   final RecibosRepo recibos;
   final ClientesRepo clientes;
+  final VoidCallback? aoIrParaBackup; // o aviso de backup leva à aba Empresa
 
   @override
   State<RecibosScreen> createState() => _RecibosScreenState();
@@ -22,7 +25,10 @@ class RecibosScreen extends StatefulWidget {
 class _RecibosScreenState extends State<RecibosScreen> {
   late Future<List<Recibo>> _lista = widget.recibos.listar();
   final _busca = TextEditingController();
-  String _situacao = 'todos'; // 'todos' | 'pendente' | 'quitado'
+  late final Future<DateTime?> _ultimoBackup = ultimoBackup(widget.recibos.db);
+  String _situacao = 'todos'; // 'todos' | 'pendente' (Em aberto) | 'quitado'
+  int? _clienteId; // null = todos
+  String? _aluno; // chaveAluno; null = todos
   int? _ano; // ano da parcela; null = todos
   String _notaFiscal = 'todas'; // 'todas' | 'com' | 'sem'
 
@@ -57,13 +63,17 @@ class _RecibosScreenState extends State<RecibosScreen> {
   }
 
   /// Mesmos filtros do ReceiptsPage do desktop, aplicados na lista já carregada.
+  /// A busca também procura no aluno; cliente e aluno se combinam com os demais filtros.
   List<Recibo> _filtrar(List<Recibo> todos) {
-    final termo = _busca.text.trim().toLowerCase();
+    final termo = normalizarNome(_busca.text.trim());
     return [
       for (final r in todos)
         if ((termo.isEmpty ||
-                r.clienteNome.toLowerCase().contains(termo) ||
-                r.descricao.toLowerCase().contains(termo)) &&
+                normalizarNome(r.clienteNome).contains(termo) ||
+                normalizarNome(r.parcelaNomeAluno ?? '').contains(termo) ||
+                normalizarNome(r.descricao).contains(termo)) &&
+            (_clienteId == null || r.clienteId == _clienteId) &&
+            (_aluno == null || chaveAluno(r.clienteId, r.parcelaNomeAluno ?? '') == _aluno) &&
             (_situacao == 'todos' || r.quitado == (_situacao == 'quitado')) &&
             (_ano == null || r.parcelaAno == _ano) &&
             (_notaFiscal == 'todas' || r.notaFiscal == (_notaFiscal == 'com')))
@@ -114,6 +124,18 @@ class _RecibosScreenState extends State<RecibosScreen> {
     final pendentes = todos.where((r) => !r.quitado).length;
     final emAberto = todos.fold(0, (soma, r) => soma + r.saldo);
     final bloqueados = todos.where((r) => r.bloqueado).length;
+    final clientes = {for (final r in todos) r.clienteId: r.clienteNome};
+    if (_clienteId != null && !clientes.containsKey(_clienteId)) _clienteId = null;
+    final alunos = <String, (String nome, String cliente)>{
+      for (final r in todos)
+        if (_clienteId == null || r.clienteId == _clienteId)
+          chaveAluno(r.clienteId, r.parcelaNomeAluno ?? ''): (
+            (r.parcelaNomeAluno ?? '').trim().isEmpty ? alunoNaoInformado : r.parcelaNomeAluno!.trim(),
+            r.clienteNome,
+          ),
+    };
+    if (_aluno != null && !alunos.containsKey(_aluno)) _aluno = null; // trocou o cliente ou o aluno sumiu
+    int porNome(String a, String b) => normalizarNome(a).compareTo(normalizarNome(b));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,12 +145,20 @@ class _RecibosScreenState extends State<RecibosScreen> {
           titulo: 'Recibos',
           descricao: 'Consulte e edite os recibos dos seus clientes.',
         ),
-        Indicadores([
-          ('No arquivo', '${todos.length}', null),
-          ('Com saldo', '$pendentes', pendentes > 0 ? corPendente : null),
-          ('Em aberto', formatCurrency(emAberto), emAberto > 0 ? corPendente : null),
-          ('Bloqueados por assinatura', '$bloqueados', null),
-        ]),
+        if (todos.isNotEmpty) _AvisoBackup(ultimo: _ultimoBackup, aoTocar: widget.aoIrParaBackup),
+        Indicadores(
+          [
+            ('No arquivo', '${todos.length}', null),
+            ('Com saldo', '$pendentes', pendentes > 0 ? corPendente : null),
+            ('Em aberto', formatCurrency(emAberto), emAberto > 0 ? corPendente : null),
+            ('Bloqueados por assinatura', '$bloqueados', null),
+          ],
+          aoTocar: {
+            'Com saldo': () => setState(() {
+              _situacao = 'pendente';
+            }),
+          },
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: TextField(
@@ -136,7 +166,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Buscar recibos',
-              hintText: 'Buscar por cliente ou descrição',
+              hintText: 'Buscar por cliente, aluno ou descrição',
               prefixIcon: Icon(Icons.search),
             ),
           ),
@@ -146,13 +176,63 @@ class _RecibosScreenState extends State<RecibosScreen> {
           child: SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'todos', label: Text('Todos')),
-              ButtonSegment(value: 'pendente', label: Text('Pendentes')),
+              ButtonSegment(value: 'pendente', label: Text('Em aberto')),
               ButtonSegment(value: 'quitado', label: Text('Quitados')),
             ],
             selected: {_situacao},
             onSelectionChanged: (s) => setState(() {
               _situacao = s.first;
             }),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<int?>(
+                  key: ValueKey('cliente ${clientes.keys.join(',')} $_clienteId'),
+                  initialValue: _clienteId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Cliente'),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Todos os clientes')),
+                    for (final MapEntry(key: id, value: nome)
+                        in clientes.entries.toList()..sort((a, b) => porNome(a.value, b.value)))
+                      DropdownMenuItem(
+                        value: id,
+                        child: Text(nome, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _clienteId = v;
+                    if (v != null && !(_aluno?.startsWith('$v|') ?? true)) _aluno = null; // aluno de outro cliente
+                  }),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  key: ValueKey('aluno ${alunos.keys.join(',')} $_aluno'),
+                  initialValue: _aluno,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Aluno'),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Todos os alunos')),
+                    for (final MapEntry(key: chave, value: (nome, cliente))
+                        in alunos.entries.toList()
+                          ..sort((a, b) => porNome('${a.value.$1} ${a.value.$2}', '${b.value.$1} ${b.value.$2}')))
+                      DropdownMenuItem(
+                        value: chave,
+                        child: Text(_clienteId == null ? '$nome · $cliente' : nome, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _aluno = v;
+                  }),
+                ),
+              ),
+            ],
           ),
         ),
         Padding(
@@ -331,6 +411,55 @@ class ItemRecibo extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lembrete no topo da lista quando nunca houve backup ou o último passou de 30 dias.
+class _AvisoBackup extends StatelessWidget {
+  const _AvisoBackup({required this.ultimo, this.aoTocar});
+  final Future<DateTime?> ultimo;
+  final VoidCallback? aoTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DateTime?>(
+      future: ultimo,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done || snap.hasError) return const SizedBox.shrink();
+        final data = snap.data;
+        final dias = data == null ? null : DateTime.now().difference(data).inDays;
+        if (dias != null && dias <= 30) return const SizedBox.shrink();
+        final texto = dias == null
+            ? 'Nenhum backup exportado ainda. Toque para fazer o primeiro.'
+            : 'Faça um backup: o último foi ${haDias(dias)}.';
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Material(
+            color: corPendenteFundo,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            child: InkWell(
+              onTap: aoTocar,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.backup_outlined, color: corPendente),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        texto,
+                        style: const TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

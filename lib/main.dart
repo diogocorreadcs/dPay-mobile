@@ -51,7 +51,14 @@ class _InicioState extends State<_Inicio> {
     return Scaffold(
       // Sem IndexedStack: trocar de aba recarrega a tela e mostra dados sempre atuais.
       body: switch (_aba) {
-        0 => RecibosScreen(recibos: recibos, clientes: clientes),
+        0 => RecibosScreen(
+          key: ValueKey(_db), // depois de restaurar, recarrega do banco novo
+          recibos: recibos,
+          clientes: clientes,
+          aoIrParaBackup: () => setState(() {
+            _aba = 3; // Empresa: seção Backup e restauração
+          }),
+        ),
         1 => ClientesScreen(clientes: clientes, recibos: recibos),
         2 => RelatoriosScreen(relatorios: RelatoriosRepo(_db), clientes: clientes),
         _ => EmpresaScreen(
