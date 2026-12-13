@@ -27,6 +27,10 @@ App Android (Flutter 3.50.x, Dart) que replica o dPay desktop (`..\dPay`, Electr
 
 `lib/db/` (banco e repositórios) · `lib/models/` · `lib/shared/` (portes do desktop) · `lib/screens/` · `lib/widgets/` · `test/` (`helpers.dart` tem `bancoDeTeste`, `salvarRecibo`, `pagamento`, `esperarBanco` e `telaAlta`).
 
+## Ferramentas do ambiente
+
+- **codegraph**: o índice fica em `.codegraph/` (CLI `codegraph`, no `.gitignore`). Antes de alterar um símbolo, veja quem o chama com `codegraph callers <símbolo>` ou `codegraph node <símbolo>`. Para buscar ou explorar, use `codegraph query <termo>`, `codegraph explore <área>` e `codegraph context <tarefa>`. Depois de editar muito, rode `codegraph sync`; `codegraph status` mostra o estado do índice.
+
 ## Verificação (antes de concluir qualquer mudança)
 
 O Flutter fica em `C:\src\flutter\bin` e não está no PATH do Bash: use `export PATH="/c/src/flutter/bin:$PATH"`.

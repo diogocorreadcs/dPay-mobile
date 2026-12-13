@@ -57,3 +57,6 @@ app.*.map.json
 # Windows
 Thumbs.db
 desktop.ini
+
+# Grafo local do CodeGraph
+.codegraph/
