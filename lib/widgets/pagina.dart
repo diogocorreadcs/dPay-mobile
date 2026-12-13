@@ -87,6 +87,26 @@ class Indicadores extends StatelessWidget {
   }
 }
 
+/// Superfície plana com borda, uma por seção (sem card dentro de card).
+class Superficie extends StatelessWidget {
+  const Superficie({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: corBorda),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+}
+
 /// Aplica uma máscara (maskCpf, maskPhone, maskCnpj) enquanto digita.
 class Mascara extends TextInputFormatter {
   Mascara(this.mascara);

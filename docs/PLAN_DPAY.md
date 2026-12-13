@@ -4,7 +4,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 
 ## Estado atual (13/12/2026)
 
-`flutter analyze` limpo, **63 testes** passando e APK de debug compilando. Schema na **v4**.
+`flutter analyze` limpo, **75 testes** passando e APK de debug compilando. Schema na **v4**.
 
 | Bloco | Conteúdo | Situação |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 | Etapa E · Empresa | Migração **v3** (`empresa`, linha única `id = 1`), `EmpresaRepo` (nome obrigatório, CNPJ validado, CNPJ e telefone só com dígitos, imagens PNG/JPG/WebP até 5 MB em `media/` ao lado do banco, limpeza das imagens sem uso), aba Empresa com perfil, logo, assinatura enviada ou desenhada, e cabeçalho da empresa na visualização do recibo. Backup em `.zip` (`archive`) com `database/dpay.db` e `media/`, reconhecido pelos primeiros bytes (o `.db` da Etapa D continua aceito), checagens do zip (itens demais, caminho inválido, 50 MB descompactado), troca de banco e `media/` com volta automática e cópia em `dpay-antes-de-restaurar.zip` | concluído |
 | Etapa F · Assinaturas | Migração **v4** (`status_assinatura`, `assinado_em`, `assinatura_cliente_path`, `empresa_assinou`, `empresa_assinada_em`); `RecibosRepo.registrarAssinatura` e trava no `salvar` ("Desmarque as assinaturas antes de alterar este recibo."); seção "Assinaturas deste recibo" na visualização, com folha para o cliente desenhar (`Limpar`, `Registrar sem desenho`, `Salvar assinatura`; PNG em `media/assinatura-cliente-<id>-*.png`, apagado ao desmarcar); blocos de assinatura no documento; lista com situação das assinaturas, Editar desativado e indicador "Bloqueados por assinatura" (grade 2×2, **sem filtro**, como no desktop); editor recusa recibo assinado; `AreaAssinatura` compartilhada em `lib/widgets/assinatura.dart` | concluído |
 | Etapa G · PDF | `pdf` + `share_plus`. `gerarReciboPdf` (`lib/shared/recibo_pdf.dart`): A4, margem de 15 mm, layout do `renderHtml` do desktop, Helvetica padrão com `latin1Seguro` (fora do Latin-1 vira "?"), imagem ilegível fica de fora. Gerado na hora, sem `pdf_path` e sem migração v5: "Compartilhar PDF" (menu do Android) e "Salvar PDF" (`file_picker`), nome `recibo_<cliente>_<AAAAMMDDHHmmss>.pdf` | concluído |
+| Etapa H1 · Relatórios | `RelatoriosRepo` (`lib/db/relatorios_repo.dart`), portes do `customerReportRepository` e do `annualTaxRepository` sem o valor pago sem extrato: uma consulta com `LEFT JOIN` nos pagamentos e agrupamento em Dart; `criado_em` convertido de UTC para hora local; recibo sem parcela usa o mês e o ano da emissão. Aba **Relatórios** (4ª) com "Por cliente" (ano da parcela, folha "Filtros (n)" com clientes, período, forma, situação, nota fiscal e limite; totais com e sem NF; calendário de 12 meses; recibos com pagamentos filtrados) e "IRPF" (ano-calendário, resumo, recebimentos por mês, detalhamento por cliente, "Copiar resumo" via `Clipboard`) | concluído |
 
 Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e quebrava o filtro e as recargas no modo debug. A regra agora é usar callback com chaves (veja `CLAUDE.md`).
 
@@ -35,7 +36,7 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 
 ## Próximas etapas (em ordem)
 
-1. **Relatórios e IRPF (Etapa H):** relatório por cliente e período (filtros, calendário, Com NF / Sem NF) e Demonstrativo IRPF (Recebimentos por mês, Detalhamento por cliente / pagador). Portes de `customerReportRepository` e `annualTaxRepository`. Aba Relatórios com IRPF como segunda opção.
+1. **PDF dos relatórios (Etapa H2):** "Salvar em PDF" e "Compartilhar PDF" do relatório por cliente (com calendário) e do demonstrativo IRPF, como o `pdfExportService` do desktop, reaproveitando `pdf`, `share_plus` e `file_picker` (sem pacote novo).
 2. **Ações extras, caso a caso:** WhatsApp do cliente (`toWhatsAppPhoneNumber` já existe; avaliar `url_launcher`) e um atalho para o relatório do cliente.
 
 ## Ressalvas conhecidas
@@ -52,4 +53,5 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 - **Cursor nas máscaras:** `Mascara` em `lib/widgets/pagina.dart` leva o cursor para o fim ao editar no meio do número.
 - **Recibos sem parcela:** recibos criados antes da v2 têm a parcela nula. No editor, entram com "do aluno", o mês atual e o nome em branco, e a descrição não é sobrescrita.
 - **Clientes antigos com CPF formatado:** clientes cadastrados antes do Bloco 1 podem ter CPF com pontos. Abrir e salvar o cliente uma vez normaliza.
+- **Relatórios sem valor sem extrato:** o desktop atribui o pago sem extrato ao mês da parcela; no mobile o pago é só a soma dos pagamentos, então os totais coincidem com o desktop apenas quando todo pagamento tem extrato.
 - **Sem busca no seletor de cliente:** o seletor de cliente do editor é uma lista simples, que fica longa com muitos clientes.

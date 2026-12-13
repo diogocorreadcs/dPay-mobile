@@ -243,8 +243,8 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
                 child: Text('Carregando perfil da empresa…', style: TextStyle(color: corTextoSecundario)),
               )
             else ...[
-              _Superficie(children: _identificacao()),
-              _Superficie(children: _identidadeVisual()),
+              Superficie(children: _identificacao()),
+              Superficie(children: _identidadeVisual()),
               if (_erro != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -258,7 +258,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
                 ),
               ),
             ],
-            _Superficie(
+            Superficie(
               children: [
                 const RotuloSecao('Backup e restauração'),
                 const Text(
@@ -368,26 +368,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     return Text(
       'Último backup exportado em ${dataBr(dataIso(ultimo))} $hora${dias > 30 ? ' · mais de 30 dias' : ''}',
       style: TextStyle(color: dias > 30 ? corPendente : corTextoSecundario),
-    );
-  }
-}
-
-/// Superfície plana com borda, uma por seção (sem card dentro de card).
-class _Superficie extends StatelessWidget {
-  const _Superficie({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: corBorda),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
 }

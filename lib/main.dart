@@ -4,9 +4,11 @@ import 'package:sqflite/sqflite.dart';
 import 'db/clientes_repo.dart';
 import 'db/database.dart';
 import 'db/recibos_repo.dart';
+import 'db/relatorios_repo.dart';
 import 'screens/clientes_screen.dart';
 import 'screens/empresa_screen.dart';
 import 'screens/recibos_screen.dart';
+import 'screens/relatorios_screen.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -51,6 +53,7 @@ class _InicioState extends State<_Inicio> {
       body: switch (_aba) {
         0 => RecibosScreen(recibos: recibos, clientes: clientes),
         1 => ClientesScreen(clientes: clientes, recibos: recibos),
+        2 => RelatoriosScreen(relatorios: RelatoriosRepo(_db), clientes: clientes),
         _ => EmpresaScreen(
           key: ValueKey(_db), // depois de restaurar, a aba recarrega do banco novo
           db: _db,
@@ -69,6 +72,11 @@ class _InicioState extends State<_Inicio> {
             label: 'Recibos',
           ),
           NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Clientes'),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart),
+            label: 'Relatórios',
+          ),
           NavigationDestination(
             icon: Icon(Icons.business_outlined),
             selectedIcon: Icon(Icons.business),

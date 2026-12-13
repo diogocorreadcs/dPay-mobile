@@ -19,7 +19,7 @@ App Android (Flutter 3.50.x, Dart) que replica o dPay desktop (`..\dPay`, Electr
 ## Convenções de UI (iguais ao desktop)
 
 - As cores ficam em `lib/theme.dart` (`corPrimaria #156F4B`, `corPago`, `corPendente` / `corPendenteFundo`, `corErro`). Não use cores soltas nas telas.
-- Use as peças de `lib/widgets/pagina.dart`: `Cabecalho` (seção em caixa alta, título e apoio), `Indicadores`, `RotuloSecao`, `ResumoFinanceiro` (Total / Pago / Falta), `Mascara` e `escolherData`; para desenhar assinatura, `AreaAssinatura` e `AssinaturaDesenhada` de `lib/widgets/assinatura.dart`.
+- Use as peças de `lib/widgets/pagina.dart`: `Cabecalho` (seção em caixa alta, título e apoio), `Indicadores`, `RotuloSecao`, `ResumoFinanceiro` (Total / Pago / Falta), `Superficie` (superfície plana com borda), `Mascara` e `escolherData`; para desenhar assinatura, `AreaAssinatura` e `AssinaturaDesenhada` de `lib/widgets/assinatura.dart`.
 - Superfícies planas com borda de 1px `#DCE5DF`, raio de 6 e sem card dentro de card; rótulo sempre acima do campo; botões de 48dp (`botaoCompacto` = 40dp dentro de listas).
 - Status em texto colorido ("Quitado" em verde, "Saldo pendente" e "Falta" em âmbar). Números com `numerosTabulares`.
 
