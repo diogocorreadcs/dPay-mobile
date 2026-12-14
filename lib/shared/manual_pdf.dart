@@ -488,6 +488,16 @@ List<_Secao> _secoes() => [
     ],
   ),
   _secao(
+    'Ativação da versão oficial',
+    antes: [
+      'Na primeira abertura, a versão oficial mostra só "Insira o código do aplicativo:". O código tem 16 letras e números (XXXX-XXXX-XXXX-XXXX) e é enviado pelo administrador ao realizar a compra. O botão ? explica isso na própria tela.',
+      '- Conecte o celular a uma rede Wi-Fi, digite o código e toque em Ativar. Em dados móveis ou sem internet, o app avisa e não ativa.',
+      '- Cada código vale para um único celular. Usado em outro aparelho, é recusado. Trocou de celular ou fez a restauração de fábrica? Peça ao administrador para liberar o código e ative de novo.',
+      '- Depois de ativado, o app funciona sem internet. Ao atualizar o dPay por cima, a ativação e os dados são mantidos.',
+      '- A versão de teste não pede código.',
+    ],
+  ),
+  _secao(
     'Primeiros passos: sua empresa',
     tela: _celular([
       _cab('EMPRESA', 'Perfil da empresa'),
@@ -795,6 +805,7 @@ List<_Secao> _secoes() => [
       '- Cobrar está desativado ou não abre: cadastre o telefone do cliente com DDD.',
       '- "Este cliente tem recibos vinculados": clientes com recibos não podem ser excluídos.',
       '- Não recebo o aviso de atualização: confira o Wi-Fi nos horários e se as notificações do dPay estão permitidas.',
+      '- "Este código já foi ativado em outro aparelho": cada código ativa um único celular; fale com o administrador.',
     ],
   ),
 ];

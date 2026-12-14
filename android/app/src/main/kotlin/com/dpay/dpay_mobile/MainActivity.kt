@@ -78,6 +78,20 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dpay/ativacao").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "aparelho" -> result.success(Ativacao.aparelho(this))
+                "noWifi" -> result.success(AtualizacaoAgendada.noWifi(this))
+                "verificar" -> result.success(
+                    Ativacao.verificar(
+                        call.argument<String>("mensagem")!!,
+                        call.argument<String>("assinatura")!!,
+                        call.argument<String>("chavePublica")!!,
+                    ),
+                )
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dpay/pdf").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {

@@ -1,0 +1,7 @@
+# Segredos e registros do admin: nunca no Git.
+.admin.env
+.dev.vars
+chaves-emitidas.csv
+.wrangler/
+node_modules/
+.dev-publica.txt

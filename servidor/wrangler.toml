@@ -1,0 +1,9 @@
+# Servidor de ativação do dPay-mobile. Veja docs/ATIVACAO.md (deploy: npx wrangler deploy).
+name = "dpay-ativacao"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dpay-ativacao"
+database_id = "20c2a458-623d-49f4-bffe-716389e13b45"

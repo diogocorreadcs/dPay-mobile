@@ -21,7 +21,8 @@ O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocor
 
 ### Funcionalidades
 
-- Operação financeira e armazenamento **100% local e offline**. A internet só é usada para consultar a última release no GitHub: ao abrir o app (aviso "Atualização disponível"), às **10h, 15h e 19h só no Wi-Fi** (notificação quando há versão nova) e em **Buscar atualizações**. Os botões de WhatsApp só abrem o app do WhatsApp.
+- Operação financeira e armazenamento **100% local e offline**. A internet só é usada na ativação (uma vez) e para consultar a última release no GitHub: ao abrir o app (aviso "Atualização disponível"), às **10h, 15h e 19h só no Wi-Fi** (notificação quando há versão nova) e em **Buscar atualizações**. Os botões de WhatsApp só abrem o app do WhatsApp.
+- **Ativação (versão oficial):** na primeira abertura, o app pede o código de 16 caracteres enviado pelo administrador. A ativação é feita uma vez, no Wi-Fi, e vale para um único celular; depois disso, o app funciona offline. A versão de teste não pede código. Detalhes em [`docs/ATIVACAO.md`](docs/ATIVACAO.md).
 - **Recibos:** código `RECIBO 00001`, busca por cliente, aluno, descrição, número ou CPF, filtros por cliente, aluno, situação (Todos / Em aberto / Parciais / Quitados), ano da parcela e nota fiscal, editor em tela cheia com assistente de parcela (aluno, mês e ano), extrato de pagamentos e resumo Total / Pago / Falta, além de **Repetir próximo mês** e do resumo do recibo enviado pelo **WhatsApp** do cliente.
 - **Receber e cobrar:** pagamento rápido (Quitar com um toque) ou parcial direto na lista e no recibo, com Pago e Falta recalculados na hora, e **cobrança no WhatsApp** com mensagem personalizável e variáveis (`%primeiro_nome%`, `%competencia%`, `%falta%`...), com guia de ajuda.
 - **Assinaturas:** marcação de "Empresa assinou" e "Cliente assinou", com o cliente desenhando a assinatura na tela. Recibo assinado fica travado para edição.
@@ -51,7 +52,7 @@ flutter pub get                 # dependências
 flutter analyze                 # análise estática (deve ficar limpa)
 flutter test                    # todos os testes
 flutter run -d <id-do-aparelho> # roda no Android em modo debug
-Copy-Item .env.example .env       # e preencha DPAY_SUPORTE (o .env não vai para o Git)
+Copy-Item .env.example .env       # e preencha DPAY_SUPORTE e a ativação (o .env não vai para o Git; veja docs/ATIVACAO.md)
 flutter build apk --debug --dart-define-from-file=.env   # build\app\outputs\flutter-apk\app-debug.apk
 ```
 

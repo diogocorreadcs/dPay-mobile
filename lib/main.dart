@@ -8,11 +8,13 @@ import 'db/database.dart';
 import 'db/licenca.dart';
 import 'db/recibos_repo.dart';
 import 'db/relatorios_repo.dart';
+import 'screens/ativacao_screen.dart';
 import 'screens/clientes_screen.dart';
 import 'screens/configuracoes_screen.dart';
 import 'screens/empresa_screen.dart';
 import 'screens/recibos_screen.dart';
 import 'screens/relatorios_screen.dart';
+import 'shared/ativacao.dart';
 import 'shared/atualizacao.dart';
 import 'shared/preferencias.dart';
 import 'theme.dart';
@@ -21,13 +23,17 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = await abrirBanco(); // conexão única para o app inteiro
   await carregarLicenca(db);
-  await carregarPreferencias(p.dirname(db.path)); // tema e mensagem de cobrança
-  runApp(DpayApp(db: db));
+  final pasta = p.dirname(db.path);
+  await carregarPreferencias(pasta); // tema e mensagem de cobrança
+  // O app oficial só abre depois de ativado por código; o de teste é livre (veja docs/ATIVACAO.md).
+  final ativado = modoTeste || await ativacaoValida(pasta);
+  runApp(DpayApp(db: db, ativado: ativado));
 }
 
 class DpayApp extends StatelessWidget {
-  const DpayApp({super.key, required this.db});
+  const DpayApp({super.key, required this.db, this.ativado = true});
   final Database db;
+  final bool ativado;
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +42,32 @@ class DpayApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: dpayTema, // lido de novo a cada troca de tema (trocarTema reconstrói tudo)
       builder: (context, filho) => AnnotatedRegion<SystemUiOverlayStyle>(value: estiloBarraSistema, child: filho!),
-      home: _Inicio(db: db),
+      home: ativado ? _Inicio(db: db) : _Portao(db: db),
     );
   }
+}
+
+/// App oficial sem ativação: só a tela do código; ativado, abre o app normalmente.
+class _Portao extends StatefulWidget {
+  const _Portao({required this.db});
+  final Database db;
+
+  @override
+  State<_Portao> createState() => _PortaoState();
+}
+
+class _PortaoState extends State<_Portao> {
+  bool _ativado = false;
+
+  @override
+  Widget build(BuildContext context) => _ativado
+      ? _Inicio(db: widget.db)
+      : AtivacaoScreen(
+          pasta: p.dirname(widget.db.path),
+          aoAtivar: () => setState(() {
+            _ativado = true;
+          }),
+        );
 }
 
 class _Inicio extends StatefulWidget {
