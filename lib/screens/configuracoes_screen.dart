@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:share_plus/share_plus.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../db/backup.dart';
@@ -13,6 +14,8 @@ import '../shared/cobranca.dart';
 import '../shared/preferencias.dart';
 import '../shared/suporte.dart';
 import '../theme.dart';
+import '../widgets/bloqueio.dart';
+import '../widgets/catalogo_servicos.dart';
 import '../widgets/pagina.dart';
 import '../widgets/sobre_app.dart';
 
@@ -60,12 +63,31 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
     });
   }
 
-  Future<String?> _exportar() async {
-    final bytes = await gerarBackup(widget.db);
+  String _nomeBackup() {
     final agora = DateTime.now();
     final hora = [agora.hour, agora.minute, agora.second].map((n) => n.toString().padLeft(2, '0')).join();
+    return 'dPay-backup-${dataIso(agora)}-$hora.zip';
+  }
+
+  /// Envia o backup pelo menu do Android (WhatsApp, Drive, e-mail...).
+  Future<String?> _compartilhar() async {
+    final bytes = await gerarBackup(widget.db);
+    final resultado = await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(bytes, mimeType: 'application/zip')],
+        fileNameOverrides: [_nomeBackup()],
+        subject: 'Backup dPay',
+      ),
+    );
+    if (resultado.status == ShareResultStatus.dismissed) return null;
+    await registrarBackup(widget.db);
+    return 'Backup compartilhado.';
+  }
+
+  Future<String?> _exportar() async {
+    final bytes = await gerarBackup(widget.db);
     final destino = await FilePicker.saveFile(
-      fileName: 'dPay-backup-${dataIso(agora)}-$hora.zip',
+      fileName: _nomeBackup(),
       bytes: bytes,
       mimeType: 'application/zip',
       dialogTitle: 'Exportar backup dPay',
@@ -75,22 +97,8 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
     return 'Backup exportado com sucesso.';
   }
 
+  /// Escolhe o arquivo, mostra o que ele contém ao lado dos dados atuais e só restaura com a confirmação.
   Future<String?> _restaurar() async {
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restaurar backup'),
-        content: const Text(
-          'Restaurar este backup substituirá os dados atuais. Antes da substituição, '
-          'será criado um backup de segurança. Deseja continuar?',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar')),
-        ],
-      ),
-    );
-    if (confirmado != true) return null;
     final arquivo = await FilePicker.pickFile(dialogTitle: 'Restaurar backup dPay');
     if (arquivo == null) return null;
 
@@ -101,6 +109,9 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
       final saida = copia.openWrite();
       await saida.addStream(arquivo.readAsByteStream());
       await saida.close();
+      final doBackup = await resumirBackup(db, copia.path);
+      final atuais = await contarDados(db.path);
+      if (!mounted || await confirmarRestauracao(context, doBackup, atuais) != true) return null;
       widget.aoTrocarBanco(await restaurarBackup(db, copia.path));
       return 'Backup restaurado.';
     } catch (_) {
@@ -132,6 +143,7 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
               titulo: 'Configurações',
               descricao: 'Preferências, mensagens, backup e ajuda.',
             ),
+            FutureBuilder(future: _ultimo, builder: (context, snap) => _lembreteBackup(snap)),
             Superficie(
               children: [
                 const RotuloSecao('Aparência'),
@@ -146,6 +158,8 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
               ],
             ),
             Superficie(children: _cobranca()),
+            CatalogoServicos(key: ObjectKey(widget.db), db: widget.db),
+            BloqueioAjustes(key: ObjectKey(widget.db)),
             Superficie(
               children: [
                 const RotuloSecao('Backup e restauração'),
@@ -160,6 +174,12 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                   onPressed: _ocupado ? null : () => _executar(_exportar),
                   icon: const Icon(Icons.backup_outlined),
                   label: const Text('Exportar backup'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _ocupado ? null : () => _executar(_compartilhar),
+                  icon: const Icon(Icons.share_outlined),
+                  label: const Text('Compartilhar backup (WhatsApp, Drive...)'),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
@@ -220,7 +240,13 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
   }
 
   List<Widget> _cobranca() {
-    final exemplo = mensagemCobranca(_modelo.text, reciboExemplo, 'Van Escolar Sol', hoje: DateTime(2026, 3, 13));
+    final exemplo = mensagemCobranca(
+      _modelo.text,
+      reciboExemplo,
+      'Van Escolar Sol',
+      pix: pixExemplo,
+      hoje: DateTime(2026, 3, 13),
+    );
     return [
       Row(
         children: [
@@ -269,6 +295,36 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
     ];
   }
 
+  /// Aviso discreto no topo depois de 30 dias sem backup (ou sem nenhum), com o atalho para compartilhar.
+  Widget _lembreteBackup(AsyncSnapshot<DateTime?> snap) {
+    if (snap.connectionState != ConnectionState.done || snap.hasError) return const SizedBox.shrink();
+    final ultimo = snap.data;
+    final dias = ultimo == null ? null : DateTime.now().difference(ultimo).inDays;
+    if (dias != null && dias <= diasAlertaBackup) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: corPendenteFundo,
+        border: Border.all(color: corPendenteBorda),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.backup_outlined, color: corPendente, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              dias == null ? 'Você ainda não fez nenhum backup.' : 'Faz $dias dias desde o último backup.',
+              style: TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+            ),
+          ),
+          TextButton(onPressed: _ocupado ? null : () => _executar(_compartilhar), child: const Text('Compartilhar')),
+        ],
+      ),
+    );
+  }
+
   /// Verde até 7 dias, âmbar até 30 e vermelho depois (ou sem nenhum backup), como o aviso da lista.
   Widget _status(AsyncSnapshot<DateTime?> snap) {
     if (snap.hasError) return Text(mensagemErro(snap.error!), style: TextStyle(color: corErro));
@@ -288,6 +344,41 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
       style: TextStyle(color: cor, fontWeight: FontWeight.w600),
     );
   }
+}
+
+const pixExemplo = 'Pix (CPF): 123.456.789-00';
+
+/// Conferência antes de restaurar: o que o backup tem e o que será substituído.
+Future<bool?> confirmarRestauracao(BuildContext context, ResumoBackup backup, ResumoBackup atual) {
+  String linha(ResumoBackup r) =>
+      '${r.clientes} cliente(s) · ${r.recibos} recibo(s) · ${r.pagamentos} pagamento(s) · '
+      '${r.itensCatalogo} item(ns) do catálogo';
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Conferir backup'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Este backup contém:', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text('${linha(backup)}${backup.imagens > 0 ? ' · ${backup.imagens} imagem(ns)' : ''}'),
+          const SizedBox(height: 12),
+          const Text('Vai substituir os dados atuais:', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(linha(atual)),
+          const SizedBox(height: 12),
+          Text(
+            'Antes da troca, uma cópia de segurança dos dados atuais é guardada no aparelho.',
+            style: TextStyle(color: corTextoSecundario, fontSize: 12),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar')),
+      ],
+    ),
+  );
 }
 
 /// Recibo fictício da prévia e da ajuda das variáveis.
@@ -356,7 +447,9 @@ Future<void> mostrarAjudaVariaveis(BuildContext context) => showDialog<void>(
             'Lembrete de %data%: o vencimento de %mes%/%ano% ainda tem %falta% pendente. %empresa%',
           ]) ...[
             Text(modelo, style: TextStyle(color: corTextoSecundario, fontSize: 12)),
-            Text('→ ${mensagemCobranca(modelo, reciboExemplo, 'Van Escolar Sol', hoje: DateTime(2026, 3, 13))}'),
+            Text(
+              '→ ${mensagemCobranca(modelo, reciboExemplo, 'Van Escolar Sol', pix: pixExemplo, hoje: DateTime(2026, 3, 13))}',
+            ),
             const SizedBox(height: 8),
           ],
           Text(

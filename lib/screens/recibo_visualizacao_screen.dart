@@ -117,7 +117,7 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
   Widget _whatsapp(Recibo r, Empresa empresa) {
     final assinatura = empresa.nomeFantasia.isNotEmpty ? empresa.nomeFantasia : empresa.razaoSocial;
     final link = linkWhatsApp(r.clienteTelefone, mensagemReciboWhatsApp(r, assinatura));
-    final cobranca = linkWhatsApp(r.clienteTelefone, mensagemCobranca(modeloCobranca, r, assinatura));
+    final cobranca = linkWhatsApp(r.clienteTelefone, mensagemCobranca(modeloCobranca, r, assinatura, pix: empresa.pix));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
@@ -159,6 +159,9 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
   Future<void> _repetir() =>
       abrirEditorRecibo(context, recibos: widget.recibos, clientes: widget.clientes, repetirDe: widget.reciboId);
 
+  Future<void> _duplicar() =>
+      abrirEditorRecibo(context, recibos: widget.recibos, clientes: widget.clientes, duplicarDe: widget.reciboId);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -195,6 +198,14 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
                       child: OutlinedButton(onPressed: _repetir, child: const Text('Repetir próximo mês')),
                     ),
                   ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: OutlinedButton.icon(
+                  onPressed: _duplicar,
+                  icon: const Icon(Icons.copy_outlined),
+                  label: const Text('Duplicar recibo'),
                 ),
               ),
               Padding(
@@ -441,7 +452,14 @@ class _Documento extends StatelessWidget {
               child: Row(
                 children: [
                   SizedBox(width: 24, child: Text('${i + 1}.', style: secundario)),
-                  Expanded(child: Text('${dataBr(p.dataPagamento)} · ${p.formaPagamento}')),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: '${dataBr(p.dataPagamento)} · ${p.formaPagamento}',
+                        children: [if (p.observacao.isNotEmpty) TextSpan(text: '\n${p.observacao}', style: secundario)],
+                      ),
+                    ),
+                  ),
                   Text(
                     formatCurrency(p.valor),
                     style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: numerosTabulares),

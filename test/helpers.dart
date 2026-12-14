@@ -13,7 +13,7 @@ Future<Database> bancoDeTeste() {
 }
 
 PagamentoInput pagamento(int valor, {String data = '2026-03-05', String forma = 'Pix'}) =>
-    (data: data, valor: valor, forma: forma);
+    (data: data, valor: valor, forma: forma, observacao: '');
 
 /// salvar() com valores padrão válidos, para os testes só informarem o que importa.
 Future<int> salvarRecibo(
@@ -28,6 +28,7 @@ Future<int> salvarRecibo(
   int mes = 3,
   int ano = 2026,
   List<PagamentoInput> pagamentos = const [],
+  bool recorrente = false,
 }) => recibos.salvar(
   id: id,
   clienteId: clienteId,
@@ -39,6 +40,7 @@ Future<int> salvarRecibo(
   parcelaMes: mes,
   parcelaAno: ano,
   pagamentos: pagamentos,
+  recorrente: recorrente,
 );
 
 /// As consultas do sqflite_ffi rodam fora do relógio falso do testWidgets: alterna runAsync e pump.

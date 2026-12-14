@@ -74,13 +74,13 @@ void main() {
 
     testWidgets('versão mais recente e erro de rede', (tester) async {
       await abrir(tester, SobreApp(buscar: () async => null));
-      expect(find.text('dPay-mobile v$versaoApp'), findsOneWidget);
-      await tester.tap(find.text('Buscar atualizações'));
+      expect(find.text('Versão instalada: dPay-mobile v$versaoApp'), findsOneWidget);
+      await tester.tap(find.text('Verificar atualizações agora'));
       await tester.pumpAndSettle();
-      expect(find.text('Você já está na versão mais recente.'), findsOneWidget);
+      expect(find.textContaining('Você já está na versão mais recente'), findsOneWidget);
 
       await abrir(tester, SobreApp(key: UniqueKey(), buscar: () async => throw DpayErro('Sem conexão.')));
-      await tester.tap(find.text('Buscar atualizações'));
+      await tester.tap(find.text('Verificar atualizações agora'));
       await tester.pumpAndSettle();
       expect(find.text('Sem conexão.'), findsOneWidget);
     });
@@ -102,7 +102,7 @@ void main() {
           },
         ),
       );
-      await tester.tap(find.text('Buscar atualizações'));
+      await tester.tap(find.text('Verificar atualizações agora'));
       await tester.pumpAndSettle();
       expect(find.text('Nova versão v9.0.0'), findsOneWidget);
       expect(find.textContaining('## Novidades na v9.0.0'), findsOneWidget);

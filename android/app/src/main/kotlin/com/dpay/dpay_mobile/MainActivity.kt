@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.Bundle
@@ -27,9 +28,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val preferencias = getSharedPreferences("dpay", MODE_PRIVATE)
+        // Tema escuro escolhido no app: fundo escuro até o primeiro quadro do Flutter (sem piscar claro).
+        if (preferencias.getBoolean("temaEscuro", false)) {
+            window.setBackgroundDrawable(ColorDrawable(getColor(R.color.dpay_fundo_escuro)))
+        }
         AtualizacaoAgendada.agendar(this)
         // Android 13+: pede a permissão uma vez; depois, só pelo botão em Configurações.
-        val preferencias = getSharedPreferences("dpay", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 && !notificacoesPermitidas() && !preferencias.getBoolean("pediuNotificacao", false)) {
             preferencias.edit().putBoolean("pediuNotificacao", true).apply()
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PEDIDO_NOTIFICACAO)
@@ -75,6 +80,24 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dpay/tema").setMethodCallHandler { call, result ->
+            if (call.method != "definir") return@setMethodCallHandler result.notImplemented()
+            val escuro = call.argument<Boolean>("escuro") == true
+            getSharedPreferences("dpay", MODE_PRIVATE).edit().putBoolean("temaEscuro", escuro).apply()
+            // Android 13+: a splash das próximas aberturas já sai na cor do tema do app.
+            if (Build.VERSION.SDK_INT >= 33) {
+                splashScreen.setSplashScreenTheme(if (escuro) R.style.LaunchThemeEscuro else R.style.LaunchTheme)
+            }
+            result.success(null)
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dpay/bloqueio").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "resumo" -> result.success(Bloqueio.resumo(call.argument<String>("texto")!!))
+                "biometriaDisponivel" -> result.success(Bloqueio.biometriaDisponivel(this))
+                "autenticar" -> Bloqueio.autenticar(this, call.argument<String>("titulo") ?: "dPay") { result.success(it) }
                 else -> result.notImplemented()
             }
         }

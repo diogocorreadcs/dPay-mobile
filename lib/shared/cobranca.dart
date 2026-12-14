@@ -4,7 +4,17 @@ import 'money.dart';
 import 'transport_description.dart';
 
 /// Mensagem pronta da cobrança no WhatsApp; o usuário pode trocá-la em Configurações.
+/// A linha %pix% some quando a empresa não tem dados de pagamento.
 const modeloCobrancaPadrao = '''Olá, %primeiro_nome%! Tudo bem?
+Segue o resumo da sua parcela referente a %competencia% (%recibo%):
+Total: %total% · Pago: %pago% · Restante: %falta%
+%pix%
+Caso o pagamento já tenha sido realizado, desconsidere esta mensagem.
+Atenciosamente,
+%empresa%''';
+
+/// Padrão da v1.1.x: quem nunca o alterou passa a usar o novo.
+const modeloCobrancaV110 = '''Olá, %primeiro_nome%! Tudo bem?
 Passando para lembrar, com todo o respeito, da parcela de %competencia% (%recibo%).
 Total: %total% · Pago: %pago% · Falta: %falta%
 Se o pagamento já foi feito, por favor desconsidere esta mensagem. Obrigado!
@@ -26,11 +36,12 @@ const variaveisCobranca = [
   ('%recibo%', 'Número do recibo', 'RECIBO 00012'),
   ('%descricao%', 'Descrição do serviço', 'Transporte escolar'),
   ('%empresa%', 'Nome da sua empresa (aba Empresa)', 'Van Escolar Sol'),
+  ('%pix%', 'Dados de pagamento da aba Empresa (a linha some se estiver vazio)', 'Pix (CPF): 123.456.789-00'),
 ];
 
 /// Troca as variáveis de [modelo] pelos dados do recibo. Variável desconhecida fica como está.
 /// Recibo sem parcela (anterior à v2) usa o mês em que foi criado como competência.
-String mensagemCobranca(String modelo, Recibo r, String empresa, {DateTime? hoje}) {
+String mensagemCobranca(String modelo, Recibo r, String empresa, {String pix = '', DateTime? hoje}) {
   hoje ??= DateTime.now();
   final criado = DateTime.parse(r.criadoEm).toLocal();
   final mes = mesesParcela[(r.parcelaMes ?? criado.month) - 1].toLowerCase();
@@ -50,16 +61,17 @@ String mensagemCobranca(String modelo, Recibo r, String empresa, {DateTime? hoje
     'recibo': r.codigo,
     'descricao': r.descricao.trim(),
     'empresa': empresa.trim(),
+    'pix': pix.trim(),
   };
-  final texto = modelo.replaceAllMapped(
+  String trocar(String linha) => linha.replaceAllMapped(
     RegExp(r'%([a-z_]+)%', caseSensitive: false),
     (m) => valores[m[1]!.toLowerCase()] ?? m[0]!,
   );
-  // Variável vazia não deixa espaço duplo nem linha em branco sobrando.
-  return texto
-      .split('\n')
-      .map((l) => l.replaceAll(RegExp(r'[ \t]{2,}'), ' ').trimRight())
-      .join('\n')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-      .trim();
+  // Variável vazia não deixa espaço duplo nem linha em branco sobrando; a linha que só tinha
+  // variáveis vazias (como %pix% sem dados) sai inteira.
+  return [
+    for (final linha in modelo.split('\n'))
+      if (linha.trim().isEmpty || trocar(linha).trim().isNotEmpty)
+        trocar(linha).replaceAll(RegExp(r'[ \t]{2,}'), ' ').trimRight(),
+  ].join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }

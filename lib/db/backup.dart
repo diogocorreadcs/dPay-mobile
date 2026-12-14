@@ -120,6 +120,46 @@ Future<Database> restaurarBackup(Database atual, String arquivo) async {
   }
 }
 
+/// O que um backup contém, para a conferência antes de restaurar.
+typedef ResumoBackup = ({int clientes, int recibos, int pagamentos, int itensCatalogo, int imagens});
+
+/// Abre o backup em [arquivo] numa pasta à parte, valida e conta o conteúdo sem mexer no banco em uso.
+Future<ResumoBackup> resumirBackup(Database atual, String arquivo) async {
+  final preparo = Directory(p.join(p.dirname(atual.path), 'conferencia'));
+  if (await preparo.exists()) await preparo.delete(recursive: true);
+  final banco = p.join(preparo.path, 'dpay.db');
+  final midia = Directory(p.join(preparo.path, 'media'));
+  await midia.create(recursive: true);
+  try {
+    await _extrair(arquivo, banco, midia.path);
+    await validarBackup(banco);
+    return await contarDados(banco, imagens: await midia.list().length);
+  } finally {
+    if (await preparo.exists()) await preparo.delete(recursive: true);
+  }
+}
+
+/// Quantidades de um banco dPay (o em uso ou o de um backup). O catálogo não existe antes da v7.
+Future<ResumoBackup> contarDados(String caminho, {int imagens = 0}) async {
+  final db = await openDatabase(caminho, readOnly: true, singleInstance: false);
+  try {
+    Future<int> contar(String tabela) async =>
+        (await db.rawQuery('SELECT COUNT(*) AS n FROM $tabela')).first['n'] as int;
+    final temCatalogo = (await db.rawQuery(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'catalogo_itens'",
+    )).isNotEmpty;
+    return (
+      clientes: await contar('clientes'),
+      recibos: await contar('recibos'),
+      pagamentos: await contar('recibo_pagamentos'),
+      itensCatalogo: temCatalogo ? await contar('catalogo_itens') : 0,
+      imagens: imagens,
+    );
+  } finally {
+    await db.close();
+  }
+}
+
 String _pastaMidia(String caminhoBanco) => p.join(p.dirname(caminhoBanco), 'media');
 
 Future<Uint8List> _zipar(String banco, String midia) async {

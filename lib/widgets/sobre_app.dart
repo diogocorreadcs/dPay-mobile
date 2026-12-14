@@ -35,7 +35,11 @@ class _SobreAppState extends State<SobreApp> {
     var erro = false;
     try {
       release = await widget.buscar();
-      if (release == null || !release.maisNova) mensagem = 'Você já está na versão mais recente.';
+      final agora = DateTime.now();
+      final hora = '${agora.hour.toString().padLeft(2, '0')}:${agora.minute.toString().padLeft(2, '0')}';
+      mensagem = release == null || !release.maisNova
+          ? 'Você já está na versão mais recente (verificado às $hora).'
+          : 'Nova versão v${release.versao} disponível (verificado às $hora).';
     } catch (e) {
       mensagem = mensagemErro(e);
       erro = true;
@@ -88,10 +92,10 @@ class _SobreAppState extends State<SobreApp> {
     return Superficie(
       children: [
         const RotuloSecao('Sobre o app'),
-        const Text('dPay-mobile v$versaoApp', style: TextStyle(fontWeight: FontWeight.w600)),
+        const Text('Versão instalada: dPay-mobile v$versaoApp', style: TextStyle(fontWeight: FontWeight.w600)),
         Text(
-          'A internet só é usada para consultar a última versão publicada no GitHub: ao abrir o app, '
-          'às 10h, 15h e 19h (no Wi-Fi) e em Buscar atualizações.',
+          'A internet só é usada na ativação e para consultar a última versão publicada no GitHub: ao abrir '
+          'o app, às 10h, 15h e 19h (no Wi-Fi) e em Verificar atualizações agora.',
           style: TextStyle(color: corTextoSecundario),
         ),
         if (licencaAtual.teste)
@@ -103,7 +107,17 @@ class _SobreAppState extends State<SobreApp> {
           ),
         if (_mensagem != null) ...[
           const SizedBox(height: 8),
-          Text(_mensagem!, style: TextStyle(color: _erro ? corErro : corPago)),
+          Text(
+            _mensagem!,
+            style: TextStyle(
+              color: _erro
+                  ? corErro
+                  : _mensagem!.startsWith('Nova')
+                  ? corPendente
+                  : corPago,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
         const SizedBox(height: 16),
         FilledButton.icon(
@@ -112,9 +126,10 @@ class _SobreAppState extends State<SobreApp> {
           label: const Text('Manual do usuário'),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(
+        OutlinedButton.icon(
           onPressed: _verificando ? null : _verificar,
-          child: Text(_verificando ? 'Verificando…' : 'Buscar atualizações'),
+          icon: const Icon(Icons.system_update_outlined),
+          label: Text(_verificando ? 'Verificando…' : 'Verificar atualizações agora'),
         ),
       ],
     );

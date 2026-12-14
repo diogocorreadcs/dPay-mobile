@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../db/clientes_repo.dart';
 import '../db/database.dart';
 import '../db/empresa_repo.dart';
+import '../db/recibos_repo.dart';
 import '../db/relatorios_repo.dart';
 import '../models/pagamento.dart';
 import '../models/relatorio.dart';
 import '../shared/money.dart';
+import '../shared/relatorio_periodo.dart';
 import '../shared/relatorios_pdf.dart';
 import '../shared/transport_description.dart';
 import '../shared/validation.dart';
@@ -41,6 +43,7 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
                 segments: const [
                   ButtonSegment(value: 'clientes', label: Text('Clientes')),
                   ButtonSegment(value: 'alunos', label: Text('Alunos')),
+                  ButtonSegment(value: 'periodo', label: Text('Período')),
                   ButtonSegment(value: 'irpf', label: Text('IRPF')),
                 ],
                 selected: {_secao},
@@ -51,7 +54,9 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
               ),
             ),
             Expanded(
-              child: _secao != 'irpf'
+              child: _secao == 'periodo'
+                  ? RelatorioPeriodoView(recibos: RecibosRepo(widget.relatorios.db))
+                  : _secao != 'irpf'
                   ? _RelatorioPorCliente(
                       key: ValueKey(_secao), // cada visão guarda os próprios filtros
                       relatorios: widget.relatorios,
@@ -878,6 +883,164 @@ class _LinhaNf extends StatelessWidget {
     return Text(
       '$rotulo: com NF ${formatCurrency(totais.comNf)} · sem NF ${formatCurrency(totais.semNf)}',
       style: const TextStyle(fontFeatures: numerosTabulares),
+    );
+  }
+}
+
+/// Relatório consolidado por período (v1.2.0): datas, totais e exportação em PDF ou CSV.
+class RelatorioPeriodoView extends StatefulWidget {
+  const RelatorioPeriodoView({super.key, required this.recibos});
+  final RecibosRepo recibos;
+
+  @override
+  State<RelatorioPeriodoView> createState() => _RelatorioPeriodoViewState();
+}
+
+class _RelatorioPeriodoViewState extends State<RelatorioPeriodoView> {
+  late DateTime _inicio = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _fim = DateTime.now();
+  late Future<RelatorioPeriodo> _relatorio = _consultar();
+
+  Future<RelatorioPeriodo> _consultar() => consultarPeriodo(widget.recibos, dataIso(_inicio), dataIso(_fim));
+
+  Future<void> _escolher(bool inicio) async {
+    final d = await escolherData(context, inicio ? _inicio : _fim);
+    if (d == null) return;
+    setState(() {
+      if (inicio) {
+        _inicio = d;
+      } else {
+        _fim = d;
+      }
+      _relatorio = _consultar();
+    });
+  }
+
+  Future<String> _empresa() async {
+    try {
+      return (await EmpresaRepo(widget.recibos.db).obter()).nomeExibicao;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget data(String rotulo, DateTime valor, bool inicio) => Expanded(
+      child: InkWell(
+        onTap: () => _escolher(inicio),
+        child: InputDecorator(
+          decoration: InputDecoration(labelText: rotulo),
+          child: Text(dataBr(dataIso(valor))),
+        ),
+      ),
+    );
+    return FutureBuilder<RelatorioPeriodo>(
+      future: _relatorio,
+      builder: (context, snap) {
+        final r = snap.data;
+        return ListView(
+          padding: const EdgeInsets.only(top: 12, bottom: 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Row(children: [data('De', _inicio, true), const SizedBox(width: 12), data('Até', _fim, false)]),
+            ),
+            if (snap.hasError)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(mensagemErro(snap.error!), style: TextStyle(color: corErro)),
+              )
+            else if (r == null)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              Indicadores([
+                ('Recebido no período', formatCurrency(r.recebido), corPago),
+                ('Em aberto', formatCurrency(r.emAberto), r.emAberto > 0 ? corPendente : null),
+                ('Contratado', formatCurrency(r.contratado), null),
+                ('Pagos / parciais / abertos', '${r.quitados} / ${r.parciais} / ${r.abertos}', null),
+              ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Text(
+                  'Recebido: pagamentos com data no período. Contratado e em aberto: recibos com a parcela '
+                  '(competência) nos meses do período.',
+                  style: _pequeno,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: BotoesPdf(
+                  gerar: () async => gerarPdfPeriodo(r, empresa: await _empresa()),
+                  nome: () => nomeArquivoPeriodo(r, 'pdf'),
+                  titulo: 'Salvar relatório do período',
+                  assunto: 'Relatório do período',
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: BotoesPdf(
+                  tipo: 'CSV',
+                  gerar: () async => gerarCsvPeriodo(r),
+                  nome: () => nomeArquivoPeriodo(r, 'csv'),
+                  titulo: 'Salvar relatório do período (planilha)',
+                  assunto: 'Relatório do período',
+                ),
+              ),
+              Superficie(
+                children: [
+                  RotuloSecao('Recebimentos (${r.recebimentos.length})'),
+                  if (r.recebimentos.isEmpty) Text('Nenhum pagamento no período.', style: _apoio),
+                  for (final p in r.recebimentos)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${dataBr(p.data)} · ${p.recibo.clienteNome} · ${p.forma}'
+                              '${p.observacao.isEmpty ? '' : '\n${p.observacao}'}',
+                            ),
+                          ),
+                          Text(formatCurrency(p.valor), style: _valor),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              Superficie(
+                children: [
+                  RotuloSecao('Recibos do período (${r.recibos.length})'),
+                  if (r.recibos.isEmpty) Text('Nenhum recibo com parcela no período.', style: _apoio),
+                  for (final x in r.recibos)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('${x.codigo} · ${x.clienteNome}\n${x.parcela ?? ''}')),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(formatCurrency(x.valorTotal), style: _valor),
+                              Text(
+                                situacaoRecibo(x),
+                                style: TextStyle(
+                                  color: x.quitado ? corPago : corPendente,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

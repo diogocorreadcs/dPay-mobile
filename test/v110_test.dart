@@ -87,15 +87,25 @@ void main() {
     final hoje = DateTime(2026, 3, 13);
     final tudo = variaveisCobranca.map((v) => v.$1).join('|');
     expect(
-      mensagemCobranca(tudo, r, 'Van Escolar Sol', hoje: hoje).replaceAll('\u00a0', ' '), // R\$ com espaço fixo
+      mensagemCobranca(
+        tudo,
+        r,
+        'Van Escolar Sol',
+        pix: 'Pix: 123',
+        hoje: hoje,
+      ).replaceAll('\u00a0', ' '), // R\$ com espaço fixo
       'Marta Lima Souza|Marta|Lia|março|2026|março de 2026|13|13/03/2026|R\$ 350,00|R\$ 150,00|R\$ 200,00|'
-      '${r.codigo}|Transporte escolar|Van Escolar Sol',
+      '${r.codigo}|Transporte escolar|Van Escolar Sol|Pix: 123',
     );
     expect(mensagemCobranca('Oi %PRIMEIRO_NOME%, %xyz%', r, '', hoje: hoje), 'Oi Marta, %xyz%');
     final padrao = mensagemCobranca(modeloCobrancaPadrao, r, '', hoje: hoje).replaceAll('\u00a0', ' ');
     expect(padrao, startsWith('Olá, Marta! Tudo bem?'));
-    expect(padrao, contains('Falta: R\$ 200,00'));
-    expect(padrao, endsWith('Obrigado!')); // sem empresa, a última linha some
+    expect(padrao, contains('Restante: R\$ 200,00'));
+    expect(padrao, isNot(contains('respeito')));
+    expect(padrao, endsWith('Atenciosamente,')); // sem empresa, a última linha some
+    expect(padrao.split('\n'), hasLength(5)); // sem Pix, a linha %pix% também some
+    final comPix = mensagemCobranca(modeloCobrancaPadrao, r, 'Van', pix: 'Pix (CPF): 1', hoje: hoje);
+    expect(comPix.split('\n')[3], 'Pix (CPF): 1');
     expect(mensagemCobranca('A  %aluno%  B', r, '', hoje: hoje).contains('  '), isFalse);
   });
 
@@ -107,19 +117,30 @@ void main() {
     final caminho = p.join(pasta.path, 'dpay.db');
     final v5 = await abrirBanco(caminho, 5);
     final cliente = await ClientesRepo(v5).criar(nome: 'Ana');
-    final id = await salvarRecibo(RecibosRepo(v5), clienteId: cliente, pagamentos: [pagamento(1000)]);
+    // Inserção direta: o RecibosRepo atual já usa colunas da v7.
+    final id = await v5.insert('recibos', {
+      'cliente_id': cliente,
+      'descricao': 'Transporte',
+      'valor_total': 1000,
+      'criado_em': '2026-03-01T12:00:00.000Z',
+    });
+    await v5.insert('recibo_pagamentos', {
+      'recibo_id': id,
+      'data_pagamento': '2026-03-02',
+      'valor': 1000,
+      'forma_pagamento': 'Pix',
+    });
     await v5.close();
 
-    final v6 = await abrirBanco(caminho);
+    final v6 = await abrirBanco(caminho, 6);
     addTearDown(v6.close);
-    expect(versaoDoBanco, 6);
     final indices = {
       for (final r in await v6.rawQuery("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'"))
         r['name'],
     };
     expect(indices, containsAll(['idx_recibos_criado', 'idx_pagamentos_recibo_valor', 'idx_clientes_nome']));
     expect(indices, isNot(contains('idx_pagamentos_recibo')));
-    expect((await RecibosRepo(v6).buscar(id))!.valorPago, 1000);
+    expect((await v6.rawQuery('SELECT SUM(valor) AS s FROM recibo_pagamentos')).first['s'], 1000);
     final plano = await v6.rawQuery('EXPLAIN QUERY PLAN SELECT SUM(valor) FROM recibo_pagamentos WHERE recibo_id = ?', [
       id,
     ]);

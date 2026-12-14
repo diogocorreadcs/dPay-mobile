@@ -35,7 +35,7 @@ void main() {
 
   Finder campo(String rotulo) => find.widgetWithText(TextField, rotulo);
 
-  testWidgets('lista: busca por aluno, filtros de cliente e aluno, Com saldo e aviso de backup', (tester) async {
+  testWidgets('lista: busca por aluno, filtros de cliente e aluno, Em aberto e aviso de backup', (tester) async {
     await preparar(tester);
     await tester.runAsync(() async {
       final bia = await clientes.criar(nome: 'Bia');
@@ -81,7 +81,7 @@ void main() {
     expect(find.text('Lia da Ana'), findsOneWidget);
     expect(find.text('Pedro da Bia'), findsNothing);
 
-    await tester.tap(find.text('Com saldo')); // aplica "Em aberto"
+    await tester.tap(find.textContaining('Em aberto e parciais')); // aplica "Em aberto"
     await tester.pump();
     expect(find.text('Lia da Ana'), findsNothing);
     expect(find.text('Pedro da Ana'), findsOneWidget);
@@ -107,11 +107,11 @@ void main() {
     expect(find.text('RECIBO 00001'), findsOneWidget);
     expect(find.textContaining('Parcela: Março de 2026'), findsNWidgets(2));
 
-    await tester.tap(find.descendant(of: find.byType(SegmentedButton<String>), matching: find.text('Em aberto')));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Em aberto'));
     await tester.pump();
     expect(find.text('Recibo quitado'), findsNothing);
 
-    await tester.tap(find.text('Quitados'));
+    await tester.tap(find.text('Pagos'));
     await tester.pump();
     expect(find.text('Recibo pendente'), findsNothing);
     expect(find.text('Recibo quitado'), findsOneWidget);
@@ -254,7 +254,7 @@ void main() {
     await tester.tap(find.text('Quitar ${formatCurrency(25000)}'));
     await esperarBanco(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Quitados'));
+    await tester.tap(find.text('Pagos'));
     await tester.pump();
     expect(find.text('Quitado'), findsOneWidget);
     expect(find.text('Receber'), findsNothing);

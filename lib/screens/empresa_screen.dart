@@ -27,6 +27,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
   final _razaoSocial = TextEditingController();
   final _cnpj = TextEditingController();
   final _telefone = TextEditingController();
+  final _pix = TextEditingController();
   String? _logo;
   String? _assinatura;
   final _desenho = AssinaturaDesenhada();
@@ -43,7 +44,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
 
   @override
   void dispose() {
-    for (final c in [_nome, _razaoSocial, _cnpj, _telefone]) {
+    for (final c in [_nome, _razaoSocial, _cnpj, _telefone, _pix]) {
       c.dispose();
     }
     _desenho.dispose();
@@ -59,6 +60,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
         _razaoSocial.text = e.razaoSocial;
         _cnpj.text = maskCnpj(e.cnpj);
         _telefone.text = maskPhone(e.telefone);
+        _pix.text = e.pix;
         _logo = e.logo;
         _assinatura = e.assinatura;
       });
@@ -123,6 +125,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
         razaoSocial: _razaoSocial.text,
         cnpj: _cnpj.text,
         telefone: _telefone.text,
+        pix: _pix.text,
         logo: _logo,
         assinatura: assinatura,
       );
@@ -215,6 +218,18 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
       decoration: const InputDecoration(labelText: 'Telefone', hintText: '(00) 00000-0000'),
       keyboardType: TextInputType.phone,
       inputFormatters: [Mascara(maskPhone)],
+    ),
+    const SizedBox(height: 12),
+    TextField(
+      controller: _pix,
+      decoration: const InputDecoration(
+        labelText: 'Dados de pagamento (Pix)',
+        hintText: 'Ex.: Pix (CPF): 123.456.789-00',
+        helperText: 'Entram na cobrança pelo WhatsApp com a variável %pix%.',
+      ),
+      minLines: 1,
+      maxLines: 3,
+      inputFormatters: [LengthLimitingTextInputFormatter(300)],
     ),
   ];
 

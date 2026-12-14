@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#156F4B</color>
+    <!-- Fundo das telas (corCanvas de lib/theme.dart), usado na abertura antes do primeiro quadro do Flutter. -->
+    <color name="dpay_fundo_claro">#F6F9F7</color>
+    <color name="dpay_fundo_escuro">#0E1512</color>
 </resources>

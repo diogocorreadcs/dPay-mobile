@@ -22,6 +22,7 @@ class Recibo {
     required this.clienteAssinou,
     required this.clienteAssinadoEm,
     required this.assinaturaCliente,
+    this.recorrente = false,
   });
 
   final int id;
@@ -46,12 +47,24 @@ class Recibo {
   final bool clienteAssinou; // status_assinatura = 'ASSINADO'
   final String? clienteAssinadoEm;
   final String? assinaturaCliente; // nome do PNG desenhado em media/, se houver
+  final bool recorrente; // v7: recibo mensal, entra em "Gerar recibos do mês"
 
   /// Com qualquer assinatura registrada o recibo não pode ser alterado.
   bool get bloqueado => empresaAssinou || clienteAssinou;
 
   int get saldo => valorTotal > valorPago ? valorTotal - valorPago : 0;
   bool get quitado => saldo == 0;
+  bool get parcial => !quitado && valorPago > 0;
+
+  /// Mês da parcela (ou do cadastro, nos recibos sem parcela) como ano * 12 + mês - 1, para comparar.
+  int get competencia {
+    if (parcelaMes != null && parcelaAno != null) return parcelaAno! * 12 + parcelaMes! - 1;
+    final criado = DateTime.parse(criadoEm).toLocal();
+    return criado.year * 12 + criado.month - 1;
+  }
+
+  /// Com saldo e de uma competência anterior ao mês de [hoje]. Não há data de vencimento: a regra é só o mês.
+  bool atrasado(DateTime hoje) => !quitado && competencia < hoje.year * 12 + hoje.month - 1;
 
   /// "RECIBO 00001", como no desktop.
   String get codigo => 'RECIBO ${id.toString().padLeft(5, '0')}';
@@ -81,5 +94,6 @@ class Recibo {
     clienteAssinou: m['status_assinatura'] == 'ASSINADO',
     clienteAssinadoEm: m['assinado_em'] as String?,
     assinaturaCliente: m['assinatura_cliente_path'] as String?,
+    recorrente: m['recorrente'] == 1,
   );
 }

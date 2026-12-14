@@ -53,7 +53,7 @@ void main() {
     final id = await salvarReciboV3(v3);
     await v3.close();
 
-    final v4 = await abrirBanco(caminho, 4);
+    final v4 = await abrirBanco(caminho); // v3 -> atual (passa pela v4); o repositório lê o schema atual
     addTearDown(v4.close);
     final r = (await RecibosRepo(v4).buscar(id))!;
     expect(
@@ -198,11 +198,10 @@ void main() {
       expect((r.clienteAssinou, r.assinaturaCliente), (true, null));
     });
 
-    testWidgets('lista: indicador "Bloqueados por assinatura" e Editar desativado', (tester) async {
+    testWidgets('lista: recibo assinado mostra o aviso e Editar desativado', (tester) async {
       await tester.runAsync(() => recibos.registrarAssinatura(reciboId, ParteAssinatura.cliente, true));
       await abrir(tester, RecibosScreen(recibos: recibos, clientes: clientes));
 
-      expect(find.text('Bloqueados por assinatura'), findsOneWidget);
       expect(find.textContaining('Empresa: pendente', findRichText: true), findsOneWidget);
       expect(find.textContaining('Cliente: assinou', findRichText: true), findsOneWidget);
       expect(find.textContaining('Bloqueado por assinatura.'), findsOneWidget);

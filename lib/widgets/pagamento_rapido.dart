@@ -36,6 +36,7 @@ class _FolhaPagamento extends StatefulWidget {
 
 class _FolhaPagamentoState extends State<_FolhaPagamento> {
   late final _valor = TextEditingController(text: centsToMoneyInput(widget.recibo.saldo));
+  final _observacao = TextEditingController();
   DateTime _data = DateTime.now();
   String _forma = formasPagamento.first;
   bool _salvando = false;
@@ -44,6 +45,7 @@ class _FolhaPagamentoState extends State<_FolhaPagamento> {
   @override
   void dispose() {
     _valor.dispose();
+    _observacao.dispose();
     super.dispose();
   }
 
@@ -55,7 +57,13 @@ class _FolhaPagamentoState extends State<_FolhaPagamento> {
     try {
       final valor = quitar ? null : moneyToCents(_valor.text);
       if (valor != null && valor <= 0) throw DpayErro('Informe o valor recebido.');
-      await widget.recibos.registrarPagamento(widget.recibo.id, valor: valor, data: dataIso(_data), forma: _forma);
+      await widget.recibos.registrarPagamento(
+        widget.recibo.id,
+        valor: valor,
+        data: dataIso(_data),
+        forma: _forma,
+        observacao: _observacao.text,
+      );
       if (!mounted) return;
       final pago = quitar ? widget.recibo.saldo : valor!;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -99,6 +107,11 @@ class _FolhaPagamentoState extends State<_FolhaPagamento> {
               label: Text('Quitar ${formatCurrency(r.saldo)}'),
             ),
             const SizedBox(height: 16),
+            Text(
+              'Data, forma e observação abaixo valem para os dois botões.',
+              style: TextStyle(color: corTextoSecundario, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
             const RotuloSecao('Ou registre um pagamento parcial'),
             Row(
               children: [
@@ -137,6 +150,13 @@ class _FolhaPagamentoState extends State<_FolhaPagamento> {
               onChanged: (v) => setState(() {
                 _forma = v!;
               }),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _observacao,
+              decoration: const InputDecoration(labelText: 'Observação (opcional)', hintText: 'Ex.: pagou na escola'),
+              maxLength: limiteObservacao,
+              buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
             ),
             const SizedBox(height: 12),
             // Como fica o recibo com este pagamento: o mesmo Total / Pago / Falta da visualização.

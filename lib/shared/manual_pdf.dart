@@ -548,7 +548,9 @@ List<_Secao> _secoes() => [
       _cab('DOCUMENTO', 'Novo recibo'),
       _campo('Cliente', 'Marta Lima', passo: 1),
       _campo('Parcela', 'da aluna Lia · Março de 2026', passo: 2),
+      _botao('Usar item do catálogo', cheio: false, passo: 3),
       _campo('Valor total (R\$)', '350,00', passo: 3),
+      _marcar('Recorrente mensal', true, passo: 4),
       _botao('Adicionar pagamento', cheio: false, passo: 4),
       _resumo('R\$ 350,00', 'R\$ 150,00', 'R\$ 200,00', passo: 5),
       _botao('Salvar recibo', passo: 6),
@@ -557,22 +559,26 @@ List<_Secao> _secoes() => [
       'Na aba Recibos, toque no + verde. Depois:',
       '1. Escolha o Cliente (cadastre antes na aba Clientes).',
       '2. Marque "do aluno" ou "da aluna", digite o nome e escolha o mês e o ano. A descrição é sugerida sozinha.',
-      '3. Digite o Valor total da parcela.',
-      '4. Adicionar pagamento registra cada valor recebido: data, valor e forma (Pix, Dinheiro, Cheque, Cartão).',
+      '3. Digite o Valor total da parcela, ou toque em Usar item do catálogo para preencher descrição e valor de um serviço cadastrado em Ajustes.',
+      '4. Marque Recorrente mensal para as mensalidades. Adicionar pagamento registra cada valor recebido: data, valor, forma (Pix, Dinheiro, Cheque, Cartão) e uma observação opcional.',
       '5. Total, Pago e Falta são calculados na hora. Falta aparece em âmbar enquanto houver saldo.',
       '6. Toque em Salvar recibo. Ele recebe um número (RECIBO 00001, 00002...).',
     ],
     depois: [
       'O valor pago é sempre a soma dos pagamentos, e um pagamento que passe do total é recusado. Recibos não são excluídos: corrija pelo Editar.',
+      '- Recorrente mensal: no mês seguinte, a lista mostra o botão "Gerar recibos do mês (N)". Um toque cria, de uma vez, o recibo do novo mês de cada recorrente (mesmo cliente, aluno e valor, sem pagamentos). Nada é criado sozinho. Para encerrar, desmarque Recorrente mensal no recibo mais recente.',
     ],
   ),
   _secao(
-    'Lista de recibos: busca, filtros e lembrete de backup',
+    'Tela inicial: resumo, busca e filtros',
     tela: _celular([
       _cab('DOCUMENTOS', 'Recibos'),
       _aviso('Faça um backup: o último foi há 9 dias.', passo: 1),
+      _superficie([
+        _texto('Recebido em março: R\$ 1.250,00 · Em aberto e parciais: R\$ 600,00 · Atrasados: 2', tamanho: 5),
+      ]),
       _campo('Buscar recibos', 'lia', passo: 2),
-      _segmentos(['Todos', 'Em aberto', 'Parciais', 'Quitados'], 'Em aberto', passo: 3),
+      _segmentos(['Todos', 'Em aberto', 'Parciais', 'Atrasados', 'Pagos'], 'Em aberto', passo: 3),
       _itemRecibo(
         codigo: 'RECIBO 00012',
         cliente: 'Marta Lima',
@@ -585,13 +591,14 @@ List<_Secao> _secoes() => [
     passos: [
       '1. Lembrete de backup: aparece em âmbar depois de 7 dias sem backup e em vermelho depois de 30 (ou se nunca houve). Toque nele para ir direto ao backup.',
       '2. A busca procura por cliente, aluno, descrição, número do recibo (ex.: 12) ou CPF. Não precisa de acento.',
-      '3. Filtre pela situação: Em aberto (ainda falta pagar), Parciais (já pagou uma parte) ou Quitados.',
+      '3. Filtre pela situação: Em aberto (ainda falta pagar), Parciais (já pagou uma parte), Atrasados (com saldo e parcela de um mês que já passou) ou Pagos.',
       '4. Receber abre o pagamento rápido (veja a próxima seção).',
       '5. Cobrar abre o WhatsApp do cliente com a sua mensagem de cobrança pronta.',
     ],
     depois: [
       '- Os filtros Cliente, Aluno, Ano da parcela e Nota fiscal ficam logo abaixo e se combinam com a busca.',
-      '- Os indicadores do topo mostram quantos recibos têm saldo e o valor total em aberto; tocar em "Com saldo" filtra a lista.',
+      '- O resumo do topo mostra o Recebido no mês (pagamentos com data no mês atual), o total Em aberto e parciais e quantos recibos estão Atrasados. Tocar em Em aberto ou Atrasados filtra a lista. Tudo se atualiza ao criar, receber ou editar um recibo.',
+      '- Atrasado não usa data de vencimento: é o recibo com saldo cuja parcela (mês/ano) é anterior ao mês atual.',
     ],
   ),
   _secao(
@@ -602,6 +609,7 @@ List<_Secao> _secoes() => [
         _texto('Receber pagamento', tamanho: 7.5, cor: pdfTexto, negrito: true),
         _botao('Quitar R\$ 200,00', passo: 1),
         _campo('Valor (R\$)', '100,00', passo: 2),
+        _campo('Observação (opcional)', 'pagou na escola', passo: 2),
         _resumo('R\$ 350,00', 'R\$ 250,00', 'R\$ 100,00', passo: 3),
         _botao('Registrar pagamento parcial', cheio: false, passo: 4),
       ]),
@@ -609,7 +617,7 @@ List<_Secao> _secoes() => [
     passos: [
       'Toque em Receber (na lista) ou em Receber pagamento (na visualização do recibo). Sobe uma folha:',
       '1. Quitar: um toque registra tudo o que falta, com a data de hoje. O recibo fica Quitado.',
-      '2. Ou digite só o valor recebido agora, escolha a data e a forma de pagamento.',
+      '2. Ou digite só o valor recebido agora, escolha a data, a forma de pagamento e, se quiser, uma observação (aparece no extrato, no PDF e no relatório).',
       '3. Pago e Falta mostram, na hora, como o recibo vai ficar.',
       '4. Registrar pagamento parcial grava. O recibo continua em aberto com o novo saldo.',
     ],
@@ -662,12 +670,13 @@ List<_Secao> _secoes() => [
       'Variáveis disponíveis:',
       for (final (nome, descricao, exemplo) in variaveisCobranca) '- $nome: $descricao (ex.: $exemplo).',
       'Recibos antigos sem parcela usam o mês em que foram criados. Uma variável escrita errado fica no texto como está, para você perceber.',
+      'Dados de pagamento: preencha "Dados de pagamento (Pix)" na aba Empresa. A linha com %pix% leva esse texto e some da mensagem quando ele estiver vazio.',
       'Mensagem que já vem pronta:',
       ...modeloCobrancaPadrao.split('\n').map((l) => '    $l'),
     ],
   ),
   _secao(
-    'Visualizar, enviar PDF e repetir',
+    'Visualizar, enviar PDF, repetir e duplicar',
     tela: _celular([
       _superficie([
         _texto('Van Escolar Sol', tamanho: 7, cor: pdfTexto, negrito: true),
@@ -678,14 +687,14 @@ List<_Secao> _secoes() => [
       _botao('Cobrar no WhatsApp', cheio: false, passo: 2),
       _botao('Enviar resumo no WhatsApp', cheio: false),
       _botoes('Compartilhar PDF', 'Salvar PDF', passo: 3),
-      _botao('Repetir próximo mês', cheio: false, passo: 4),
+      _botoes('Repetir próximo mês', 'Duplicar recibo', passo: 4),
     ], titulo: 'Recibo'),
     passos: [
       'Toque em Visualizar num recibo da lista.',
       '1. Receber pagamento: quitar ou lançar um valor parcial (só com saldo).',
       '2. Cobrar no WhatsApp: abre a conversa com a mensagem de cobrança. Enviar resumo manda número, parcela, total, pago e falta.',
       '3. Compartilhar PDF abre o menu do Android (WhatsApp, e-mail, Drive). Salvar PDF grava na pasta que você escolher.',
-      '4. Repetir próximo mês cria o recibo do mês seguinte para o mesmo cliente e aluno.',
+      '4. Repetir próximo mês cria o recibo do mês seguinte para o mesmo cliente e aluno. Duplicar recibo abre uma cópia do mesmo mês (sem pagamentos) para ajustar e salvar.',
     ],
   ),
   _secao(
@@ -729,7 +738,7 @@ List<_Secao> _secoes() => [
     'Relatórios e Imposto de Renda',
     tela: _celular([
       _cab('ANÁLISE', 'Relatórios'),
-      _segmentos(['Clientes', 'Alunos', 'IRPF'], 'IRPF', passo: 1),
+      _segmentos(['Clientes', 'Alunos', 'Período', 'IRPF'], 'IRPF', passo: 1),
       _campo('Ano-calendário', '2026', passo: 2),
       _superficie([
         _texto('Total recebido no ano', cor: pdfSecundario),
@@ -739,17 +748,18 @@ List<_Secao> _secoes() => [
       _botoes('Compartilhar PDF', 'Salvar PDF', passo: 3),
     ], aba: 'Relatórios'),
     passos: [
-      '1. Escolha a visão: Clientes, Alunos ou IRPF.',
+      '1. Escolha a visão: Clientes, Alunos, Período ou IRPF.',
       '2. Escolha o ano. Em Clientes e Alunos há também Filtros (período, forma, situação, nota fiscal).',
       '3. Gere o PDF para compartilhar ou salvar.',
     ],
     depois: [
       '- Clientes e Alunos mostram contratado, pago e em aberto, e um calendário de 12 meses (verde quitado, âmbar com saldo).',
       '- IRPF mostra o recebido no ano, mês a mês e por cliente com CPF, pronto para a declaração. Copiar resumo leva o texto para outro app.',
+      '- Período: escolha De e Até. Mostra o recebido no período (pagamentos com data no intervalo), os recibos com parcela nesses meses (pagos, parciais e em aberto) e os totais. Exporte em PDF ou em CSV (planilha para Excel ou Planilhas Google), para compartilhar ou salvar.',
     ],
   ),
   _secao(
-    'Ajustes: tema, backup, avisos e suporte',
+    'Ajustes: tema, catálogo, bloqueio, backup e suporte',
     tela: _celular([
       _cab('CONFIGURAÇÕES', 'Configurações'),
       _superficie([
@@ -760,18 +770,26 @@ List<_Secao> _secoes() => [
         _texto('BACKUP E RESTAURAÇÃO', tamanho: 4.5, negrito: true),
         _texto('Último backup exportado em 04/03/2026 · há 9 dias', cor: pdfPendente, negrito: true),
         _botao('Exportar backup', passo: 2),
+        _botao('Compartilhar backup (WhatsApp, Drive...)', cheio: false, passo: 2),
         _botao('Restaurar backup', cheio: false, passo: 3),
       ]),
       _botao('Contatar suporte', passo: 4),
+      _superficie([
+        _texto('BLOQUEIO DO APP', tamanho: 4.5, negrito: true),
+        _marcar('Pedir PIN ao abrir', true, passo: 5),
+        _marcar('Usar digital ou rosto', true, passo: 5),
+      ]),
     ], aba: 'Ajustes'),
     passos: [
       '1. Claro ou Escuro: o tema muda na hora em todas as telas e fica gravado.',
-      '2. Exportar backup gera um .zip com os dados e as imagens. Guarde fora do celular (Drive, e-mail). A data do último backup fica verde até 7 dias, âmbar até 30 e vermelha depois.',
-      '3. Restaurar backup troca os dados atuais pelos do arquivo. Antes, o app confere o arquivo e guarda uma cópia do estado atual.',
+      '2. Exportar backup gera um .zip com os dados e as imagens e salva na pasta escolhida; Compartilhar backup envia o .zip pelo WhatsApp, Drive ou e-mail. A data do último backup fica verde até 7 dias, âmbar até 30 e vermelha depois. Passados 30 dias, um aviso discreto no topo de Ajustes oferece Compartilhar.',
+      '3. Restaurar backup: escolha o arquivo e confira o resumo (quantos clientes, recibos, pagamentos e itens do catálogo ele tem, e quanto há hoje). Só depois de tocar em Restaurar os dados atuais são trocados; antes, o app guarda uma cópia do estado atual.',
       '4. Contatar suporte abre o WhatsApp do suporte com uma mensagem pronta. Se o WhatsApp não abrir, o app oferece abrir no navegador ou copiar o número.',
+      '5. Bloqueio do app (opcional): crie um PIN de 4 a 6 números, pedido sempre que o app abre. Com digital ou rosto cadastrados no Android (10 ou mais novo), ligue Usar digital ou rosto. Não interfere na ativação.',
     ],
     depois: [
-      'Os dados ficam só neste celular: desinstalar o app ou perder o aparelho apaga tudo que não estiver num backup. Trocou de celular? Exporte no antigo, instale o dPay no novo e use Restaurar backup.',
+      '- Catálogo de serviços: cadastre serviços com descrição e valor padrão (ex.: Transporte integral, R\$ 450,00). No recibo novo, Usar item do catálogo preenche os dois.',
+      '- Os dados ficam só neste celular: desinstalar o app ou perder o aparelho apaga tudo que não estiver num backup. Trocou de celular? Exporte no antigo, instale o dPay no novo e use Restaurar backup.',
     ],
   ),
   _secao(
@@ -779,7 +797,7 @@ List<_Secao> _secoes() => [
     antes: [
       '- Automático: às 10h, 15h e 19h, se o celular estiver no Wi-Fi, o dPay confere se há versão nova e avisa com uma notificação. Em dados móveis ou sem internet, nada é feito e o app continua funcionando offline. No Android 13 ou mais novo, permita as notificações (o app pergunta na primeira abertura; depois, use Permitir notificações na aba Ajustes).',
       '- Ao abrir o app: se houver versão nova, aparece um aviso pequeno "Atualização disponível". Toque em Ver para ir à aba Ajustes.',
-      '- Manual: na aba Ajustes, em Sobre o app, toque em Buscar atualizações. Baixar APK abre o download; instale por cima da versão atual e os dados são mantidos.',
+      '- Manual: na aba Ajustes, em Sobre o app, toque em Verificar atualizações agora. Baixar APK abre o download; instale por cima da versão atual e os dados são mantidos.',
     ],
   ),
   _secao(
@@ -806,6 +824,7 @@ List<_Secao> _secoes() => [
       '- "Este cliente tem recibos vinculados": clientes com recibos não podem ser excluídos.',
       '- Não recebo o aviso de atualização: confira o Wi-Fi nos horários e se as notificações do dPay estão permitidas.',
       '- "Este código já foi ativado em outro aparelho": cada código ativa um único celular; fale com o administrador.',
+      '- Esqueci o PIN: na tela do PIN, toque em Esqueci o PIN e digite o código de ativação deste aparelho; o bloqueio é desligado. Na versão de teste, é preciso limpar os dados do app nas configurações do Android.',
     ],
   ),
 ];

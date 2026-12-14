@@ -242,7 +242,7 @@ pw.Widget _extrato(List<Pagamento> pagamentos) {
                 celula('${i + 1}'),
                 celula('Pago em: ${dataBr(p.dataPagamento)}'),
                 celula(formatCurrency(p.valor)),
-                celula(p.formaPagamento),
+                celula(p.observacao.isEmpty ? p.formaPagamento : '${p.formaPagamento}\n${p.observacao}'),
               ],
             ),
         ],

@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/pagamento.dart';
 import '../models/recibo.dart';
 import '../shared/money.dart';
+import '../shared/transport_description.dart';
 import 'database.dart';
 import 'empresa_repo.dart';
 import 'licenca.dart';
@@ -15,15 +16,17 @@ const _selectRecibos = '''
            r.descricao, r.valor_total, r.criado_em, r.nota_fiscal_emitida,
            r.parcela_artigo, r.parcela_nome_aluno, r.parcela_mes, r.parcela_ano,
            r.status_assinatura, r.assinado_em, r.assinatura_cliente_path,
-           r.empresa_assinou, r.empresa_assinada_em,
+           r.empresa_assinou, r.empresa_assinada_em, r.recorrente,
            COALESCE((SELECT SUM(p.valor) FROM recibo_pagamentos p WHERE p.recibo_id = r.id), 0)
              AS valor_pago
       FROM recibos r
       JOIN clientes c ON c.id = r.cliente_id
   )''';
 
-/// Pagamento do extrato vindo do editor. [data] em 'YYYY-MM-DD'.
-typedef PagamentoInput = ({String data, int valor, String forma});
+/// Pagamento do extrato vindo do editor. [data] em 'YYYY-MM-DD'; [observacao] livre (até 200 caracteres).
+typedef PagamentoInput = ({String data, int valor, String forma, String observacao});
+
+const limiteObservacao = 200;
 
 final _formatoData = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
@@ -73,6 +76,7 @@ class RecibosRepo {
     required int parcelaMes,
     required int parcelaAno,
     required List<PagamentoInput> pagamentos,
+    bool recorrente = false,
   }) async {
     exigirLicencaAtiva();
     final texto = descricao.trim();
@@ -91,6 +95,7 @@ class RecibosRepo {
       if (p.valor <= 0 || !formasPagamento.contains(p.forma) || !_dataValida(p.data)) {
         throw DpayErro('Confira a data, o valor e a forma de cada pagamento.');
       }
+      if (p.observacao.trim().length > limiteObservacao) throw DpayErro(_erroObservacao);
     }
     final soma = pagamentos.fold(0, (total, p) => total + p.valor);
     if (soma > valorTotal) {
@@ -108,6 +113,7 @@ class RecibosRepo {
       'parcela_nome_aluno': parcelaNomeAluno.trim(),
       'parcela_mes': parcelaMes,
       'parcela_ano': parcelaAno,
+      'recorrente': recorrente ? 1 : 0,
     };
 
     return db.transaction((txn) async {
@@ -138,6 +144,7 @@ class RecibosRepo {
           'data_pagamento': p.data,
           'valor': p.valor,
           'forma_pagamento': p.forma,
+          'observacao': p.observacao.trim(),
         });
       }
       return reciboId;
@@ -146,11 +153,18 @@ class RecibosRepo {
 
   /// Pagamento rápido (quitar com um toque, [valor] nulo) ou parcial direto no recibo, sem abrir o
   /// editor. Segue as regras do salvar(): recibo assinado não muda e o pago nunca passa do total.
-  Future<void> registrarPagamento(int id, {int? valor, required String data, required String forma}) async {
+  Future<void> registrarPagamento(
+    int id, {
+    int? valor,
+    required String data,
+    required String forma,
+    String observacao = '',
+  }) async {
     exigirLicencaAtiva();
     if ((valor != null && valor <= 0) || !formasPagamento.contains(forma) || !_dataValida(data)) {
       throw DpayErro('Confira a data, o valor e a forma de cada pagamento.');
     }
+    if (observacao.trim().length > limiteObservacao) throw DpayErro(_erroObservacao);
     await db.transaction((txn) async {
       final rows = await txn.rawQuery(
         '''SELECT r.valor_total, r.status_assinatura, r.empresa_assinou,
@@ -174,8 +188,64 @@ class RecibosRepo {
         'data_pagamento': data,
         'valor': pagar,
         'forma_pagamento': forma,
+        'observacao': observacao.trim(),
       });
     });
+  }
+
+  /// Soma dos pagamentos com data no mês de [hoje] (o que entrou no caixa, de qualquer recibo).
+  Future<int> recebidoNoMes(DateTime hoje) async {
+    final inicio = DateTime(hoje.year, hoje.month), fim = DateTime(hoje.year, hoje.month + 1);
+    final rows = await db.rawQuery(
+      'SELECT COALESCE(SUM(valor), 0) AS total FROM recibo_pagamentos WHERE data_pagamento >= ? AND data_pagamento < ?',
+      [dataIso(inicio), dataIso(fim)],
+    );
+    return rows.first['total'] as int;
+  }
+
+  /// Recibos recorrentes cujo próximo mês ainda não foi gerado e já chegou (competência anterior a [hoje]).
+  /// A série é o cliente + aluno: vale o recibo mais recente dela, e só se ele continuar marcado como recorrente.
+  static List<Recibo> recorrentesPendentes(List<Recibo> todos, DateTime hoje) {
+    final atual = hoje.year * 12 + hoje.month - 1;
+    final ultimos = <String, Recibo>{};
+    for (final r in todos) {
+      final serie = '${r.clienteId}|${(r.parcelaNomeAluno ?? '').trim().toLowerCase()}';
+      final antes = ultimos[serie];
+      if (antes == null ||
+          r.competencia > antes.competencia ||
+          (r.competencia == antes.competencia && r.id > antes.id)) {
+        ultimos[serie] = r;
+      }
+    }
+    return [
+      for (final r in ultimos.values)
+        if (r.recorrente && r.parcelaMes != null && r.parcelaAno != null && r.competencia < atual) r,
+    ];
+  }
+
+  /// Cria, numa transação, o recibo do mês seguinte de cada recorrente pendente: mesmo cliente, aluno e
+  /// valor, descrição com o mês trocado, sem pagamentos e sem nota fiscal. Devolve quantos criou.
+  Future<int> gerarRecorrentes(DateTime hoje) async {
+    exigirLicencaAtiva();
+    final pendentes = recorrentesPendentes(await listar(), hoje);
+    await db.transaction((txn) async {
+      for (final r in pendentes) {
+        final (mes, ano) = nextInstallment(r.parcelaMes!, r.parcelaAno!);
+        await txn.insert('recibos', {
+          'cliente_id': r.clienteId,
+          'descricao': updateInstallmentDescription(r.descricao, mes, ano),
+          'valor_total': r.valorTotal,
+          'nota_fiscal_emitida': 0,
+          'parcela_artigo': r.parcelaArtigo ?? 'do',
+          'parcela_nome_aluno': r.parcelaNomeAluno ?? '',
+          'parcela_mes': mes,
+          'parcela_ano': ano,
+          'recorrente': 1,
+          'criado_em': agoraIso(),
+        });
+      }
+    });
+    return pendentes.length;
   }
 
   /// Marca ou desmarca a assinatura de uma das partes (setSignatureStatus do desktop). A data é a da
@@ -217,6 +287,8 @@ class RecibosRepo {
     if (anterior != null && anterior != imagemCliente) await midia.imagem(anterior)?.delete();
   }
 }
+
+const _erroObservacao = 'A observação do pagamento deve ter até $limiteObservacao caracteres.';
 
 /// 'YYYY-MM-DD' que existe no calendário (recusa 2026-02-31).
 bool _dataValida(String data) {

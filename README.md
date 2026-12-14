@@ -21,9 +21,11 @@ O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocor
 
 ### Funcionalidades
 
-- Operação financeira e armazenamento **100% local e offline**. A internet só é usada na ativação (uma vez) e para consultar a última release no GitHub: ao abrir o app (aviso "Atualização disponível"), às **10h, 15h e 19h só no Wi-Fi** (notificação quando há versão nova) e em **Buscar atualizações**. Os botões de WhatsApp só abrem o app do WhatsApp.
+- Operação financeira e armazenamento **100% local e offline**. A internet só é usada na ativação (uma vez) e para consultar a última release no GitHub: ao abrir o app (aviso "Atualização disponível"), às **10h, 15h e 19h só no Wi-Fi** (notificação quando há versão nova) e em **Verificar atualizações agora**. Os botões de WhatsApp só abrem o app do WhatsApp.
 - **Ativação (versão oficial):** na primeira abertura, o app pede o código de 16 caracteres enviado pelo administrador. A ativação é feita uma vez, no Wi-Fi, e vale para um único celular; depois disso, o app funciona offline. A versão de teste não pede código. Detalhes em [`docs/ATIVACAO.md`](docs/ATIVACAO.md).
 - **Recibos:** código `RECIBO 00001`, busca por cliente, aluno, descrição, número ou CPF, filtros por cliente, aluno, situação (Todos / Em aberto / Parciais / Quitados), ano da parcela e nota fiscal, editor em tela cheia com assistente de parcela (aluno, mês e ano), extrato de pagamentos e resumo Total / Pago / Falta, além de **Repetir próximo mês** e do resumo do recibo enviado pelo **WhatsApp** do cliente.
+- **Tela inicial:** Recebido no mês, Em aberto e parciais e Atrasados (parcela de mês anterior com saldo), filtros Todos / Em aberto / Parciais / Atrasados / Pagos, **recibos recorrentes** ("Gerar recibos do mês" com um toque), **Duplicar** e **catálogo de serviços** para preencher descrição e valor.
+- **Relatório por período** em PDF ou CSV (recebido, recibos pagos, parciais e em aberto do intervalo), **bloqueio opcional por PIN ou digital/rosto**, backup compartilhável e conferência do arquivo antes de restaurar.
 - **Receber e cobrar:** pagamento rápido (Quitar com um toque) ou parcial direto na lista e no recibo, com Pago e Falta recalculados na hora, e **cobrança no WhatsApp** com mensagem personalizável e variáveis (`%primeiro_nome%`, `%competencia%`, `%falta%`...), com guia de ajuda.
 - **Assinaturas:** marcação de "Empresa assinou" e "Cliente assinou", com o cliente desenhando a assinatura na tela. Recibo assinado fica travado para edição.
 - **PDF do recibo:** A4 com logo, dados da empresa e do cliente, extrato e assinaturas, para compartilhar ou salvar.
@@ -37,7 +39,7 @@ O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocor
 
 ### Instalação
 
-Baixe o `dPay-mobile-<versão>.apk` da [última release](https://github.com/diogocorreadcs/dPay-mobile/releases/latest) no celular e abra o arquivo. O Android pede para permitir a instalação de apps do navegador na primeira vez. Para atualizar, use **Ajustes → Buscar atualizações** (ou toque no aviso de versão nova) e instale o novo APK por cima: os dados são mantidos.
+Baixe o `dPay-mobile-<versão>.apk` da [última release](https://github.com/diogocorreadcs/dPay-mobile/releases/latest) no celular e abra o arquivo. O Android pede para permitir a instalação de apps do navegador na primeira vez. Para atualizar, use **Ajustes → Verificar atualizações agora** (ou toque no aviso de versão nova) e instale o novo APK por cima: os dados são mantidos.
 
 ---
 
@@ -134,7 +136,7 @@ Sem o `key.properties`, o build de release usa a chave de debug (serve só para 
 
 ### Atualizações
 
-Em **Empresa → Buscar atualizações**, o app consulta a release `latest` do repositório [diogocorreadcs/dPay-mobile](https://github.com/diogocorreadcs/dPay-mobile/releases) e, se houver versão nova, mostra as notas e o botão **Baixar APK**, que abre o arquivo no navegador. Nada é baixado sem você tocar no botão, e sem conexão o aplicativo continua funcionando normalmente.
+Em **Ajustes → Verificar atualizações agora**, o app consulta a release `latest` do repositório [diogocorreadcs/dPay-mobile](https://github.com/diogocorreadcs/dPay-mobile/releases) e, se houver versão nova, mostra as notas e o botão **Baixar APK**, que abre o arquivo no navegador. Nada é baixado sem você tocar no botão, e sem conexão o aplicativo continua funcionando normalmente.
 
 ---
 

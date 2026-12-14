@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../db/catalogo_repo.dart';
 import '../db/clientes_repo.dart';
 import '../db/database.dart';
 import '../db/recibos_repo.dart';
@@ -12,13 +13,15 @@ import '../theme.dart';
 import '../widgets/pagina.dart';
 
 /// Abre o editor em tela cheia. [reciboId] edita; [repetirDe] cria a parcela do mês seguinte;
-/// [clienteId] já deixa o cliente escolhido. Devolve true se salvou.
+/// [duplicarDe] cria uma cópia do mesmo mês (sem pagamentos); [clienteId] já deixa o cliente
+/// escolhido. Devolve true se salvou.
 Future<bool> abrirEditorRecibo(
   BuildContext context, {
   required RecibosRepo recibos,
   required ClientesRepo clientes,
   int? reciboId,
   int? repetirDe,
+  int? duplicarDe,
   int? clienteId,
 }) async {
   final salvo = await Navigator.push<bool>(
@@ -29,6 +32,7 @@ Future<bool> abrirEditorRecibo(
         clientes: clientes,
         reciboId: reciboId,
         repetirDe: repetirDe,
+        duplicarDe: duplicarDe,
         clienteId: clienteId,
       ),
     ),
@@ -47,12 +51,14 @@ class ReciboEditorScreen extends StatefulWidget {
     required this.clientes,
     this.reciboId,
     this.repetirDe,
+    this.duplicarDe,
     this.clienteId,
   });
   final RecibosRepo recibos;
   final ClientesRepo clientes;
   final int? reciboId;
   final int? repetirDe;
+  final int? duplicarDe;
   final int? clienteId;
 
   @override
@@ -60,17 +66,20 @@ class ReciboEditorScreen extends StatefulWidget {
 }
 
 class _LinhaPagamento {
-  _LinhaPagamento({required this.data, String valor = '', this.forma = 'Pix'})
-    : valor = TextEditingController(text: valor);
+  _LinhaPagamento({required this.data, String valor = '', this.forma = 'Pix', String observacao = ''})
+    : valor = TextEditingController(text: valor),
+      observacao = TextEditingController(text: observacao);
 
   factory _LinhaPagamento.de(Pagamento p) => _LinhaPagamento(
     data: DateTime.parse(p.dataPagamento),
     valor: centsToMoneyInput(p.valor),
     forma: p.formaPagamento,
+    observacao: p.observacao,
   );
 
   DateTime data;
   final TextEditingController valor;
+  final TextEditingController observacao;
   String forma;
 }
 
@@ -78,6 +87,8 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
   bool _carregando = true;
   String? _erroCarga;
   List<Cliente> _clientes = [];
+  List<ItemCatalogo> _catalogo = [];
+  bool _recorrente = false;
   Recibo? _original; // só na edição
 
   int? _clienteId;
@@ -103,7 +114,13 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
 
   @override
   void dispose() {
-    for (final c in [_aluno, _ano, _descricao, _total, for (final l in _pagamentos) l.valor]) {
+    for (final c in [
+      _aluno,
+      _ano,
+      _descricao,
+      _total,
+      for (final l in _pagamentos) ...[l.valor, l.observacao],
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -112,7 +129,8 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
   Future<void> _carregar() async {
     try {
       final clientes = await widget.clientes.listar();
-      final origemId = widget.reciboId ?? widget.repetirDe;
+      final catalogo = await CatalogoRepo(widget.recibos.db).listar();
+      final origemId = widget.reciboId ?? widget.repetirDe ?? widget.duplicarDe;
       Recibo? recibo;
       var extrato = <Pagamento>[];
       if (origemId != null) {
@@ -129,6 +147,7 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
       if (!mounted) return;
       setState(() {
         _clientes = clientes;
+        _catalogo = catalogo;
         _clienteId = recibo?.clienteId ?? widget.clienteId;
         if (recibo != null) _preencher(recibo, extrato);
         _carregando = false;
@@ -147,7 +166,13 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
     _artigo = r.parcelaArtigo ?? 'do';
     _aluno.text = r.parcelaNomeAluno ?? '';
     _total.text = centsToMoneyInput(r.valorTotal);
-    if (widget.repetirDe != null) {
+    _recorrente = r.recorrente;
+    if (widget.duplicarDe != null) {
+      // Duplicar: mesmo mês, descrição e valor; NF e extrato começam vazios.
+      _mes = r.parcelaMes ?? _mes;
+      if (r.parcelaAno != null) _ano.text = '${r.parcelaAno}';
+      _descricao.text = r.descricao;
+    } else if (widget.repetirDe != null) {
       // Repetir próximo mês: mesma família e valor; NF e extrato começam vazios, como no desktop.
       final agora = DateTime.now();
       final (mes, ano) = nextInstallment(r.parcelaMes ?? agora.month, r.parcelaAno ?? agora.year);
@@ -163,6 +188,32 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
       _pagamentos.addAll(extrato.map(_LinhaPagamento.de));
     }
     _ultimaSugestao = _sugestao();
+  }
+
+  /// Preenche a descrição e o valor com um item do catálogo de serviços (Ajustes).
+  Future<void> _usarCatalogo() async {
+    final item = await showModalBottomSheet<ItemCatalogo>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final i in _catalogo)
+              ListTile(
+                title: Text(i.descricao, maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: Text(formatCurrency(i.valor), style: const TextStyle(fontFeatures: numerosTabulares)),
+                onTap: () => Navigator.pop(context, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (item == null) return;
+    setState(() {
+      _descricao.text = item.descricao;
+      _total.text = centsToMoneyInput(item.valor);
+    });
   }
 
   String _sugestao() =>
@@ -192,7 +243,10 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
       _pagamentos.remove(linha);
     });
     // O TextField ainda usa o controller até o próximo frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => linha.valor.dispose());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      linha.valor.dispose();
+      linha.observacao.dispose();
+    });
   }
 
   Future<void> _salvar() async {
@@ -218,8 +272,10 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
         parcelaNomeAluno: _aluno.text,
         parcelaMes: _mes,
         parcelaAno: int.tryParse(_ano.text.trim()) ?? 0,
+        recorrente: _recorrente,
         pagamentos: [
-          for (final l in _pagamentos) (data: dataIso(l.data), valor: moneyToCents(l.valor.text), forma: l.forma),
+          for (final l in _pagamentos)
+            (data: dataIso(l.data), valor: moneyToCents(l.valor.text), forma: l.forma, observacao: l.observacao.text),
         ],
       );
       if (mounted) Navigator.pop(context, true);
@@ -351,6 +407,18 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
         ),
         const SizedBox(height: 16),
 
+        if (_catalogo.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton.icon(
+                onPressed: _usarCatalogo,
+                icon: const Icon(Icons.playlist_add),
+                label: const Text('Usar item do catálogo'),
+              ),
+            ),
+          ),
         TextField(
           controller: _descricao,
           decoration: const InputDecoration(labelText: 'Descrição do serviço *'),
@@ -383,6 +451,16 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
             _notaFiscal = v ?? false;
           }),
           title: const Text('Nota fiscal emitida para este recibo'),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
+        CheckboxListTile(
+          value: _recorrente,
+          onChanged: (v) => setState(() {
+            _recorrente = v ?? false;
+          }),
+          title: const Text('Recorrente mensal'),
+          subtitle: const Text('No mês seguinte, a lista oferece "Gerar recibos do mês" com uma cópia deste.'),
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
@@ -481,6 +559,13 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
                   onChanged: (v) => setState(() {
                     linha.forma = v!;
                   }),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: linha.observacao,
+                  decoration: const InputDecoration(labelText: 'Observação (opcional)'),
+                  maxLength: limiteObservacao,
+                  buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
                 ),
               ],
             ),

@@ -8,6 +8,7 @@ class Pagamento {
     required this.dataPagamento,
     required this.valor,
     required this.formaPagamento,
+    this.observacao = '',
   });
 
   final int id;
@@ -15,6 +16,7 @@ class Pagamento {
   final String dataPagamento; // 'YYYY-MM-DD'
   final int valor; // centavos
   final String formaPagamento;
+  final String observacao; // v7; vazia nos pagamentos antigos
 
   factory Pagamento.fromMap(Map<String, Object?> m) => Pagamento(
     id: m['id'] as int,
@@ -22,5 +24,6 @@ class Pagamento {
     dataPagamento: m['data_pagamento'] as String,
     valor: m['valor'] as int,
     formaPagamento: m['forma_pagamento'] as String,
+    observacao: m['observacao'] as String? ?? '',
   );
 }

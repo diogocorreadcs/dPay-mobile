@@ -22,26 +22,23 @@ Future<void> compartilharOuSalvarPdf(
   required String titulo,
   required bool compartilhar,
   String? assunto,
+  String tipo = 'PDF', // 'PDF' ou 'CSV'
 }) async {
+  final mime = tipo == 'CSV' ? 'text/csv' : 'application/pdf';
   final avisos = ScaffoldMessenger.of(context);
   try {
     final bytes = await gerar();
     if (compartilhar) {
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile.fromData(bytes, mimeType: 'application/pdf')],
+          files: [XFile.fromData(bytes, mimeType: mime)],
           fileNameOverrides: [nome],
           subject: assunto,
         ),
       );
     } else {
-      final destino = await FilePicker.saveFile(
-        fileName: nome,
-        bytes: bytes,
-        mimeType: 'application/pdf',
-        dialogTitle: titulo,
-      );
-      if (destino != null) avisos.showSnackBar(const SnackBar(content: Text('PDF salvo.')));
+      final destino = await FilePicker.saveFile(fileName: nome, bytes: bytes, mimeType: mime, dialogTitle: titulo);
+      if (destino != null) avisos.showSnackBar(SnackBar(content: Text('$tipo salvo.')));
     }
   } catch (e) {
     avisos.showSnackBar(SnackBar(content: Text(mensagemErro(e))));
@@ -50,11 +47,19 @@ Future<void> compartilharOuSalvarPdf(
 
 /// "Compartilhar PDF" e "Salvar PDF" lado a lado; [gerar] nulo desativa os dois (carregando ou com erro).
 class BotoesPdf extends StatefulWidget {
-  const BotoesPdf({super.key, required this.gerar, required this.nome, required this.titulo, this.assunto});
+  const BotoesPdf({
+    super.key,
+    required this.gerar,
+    required this.nome,
+    required this.titulo,
+    this.assunto,
+    this.tipo = 'PDF',
+  });
   final Future<Uint8List> Function()? gerar;
   final String Function() nome; // calculado no toque, com a hora da geração
   final String titulo; // título do "Salvar como"
   final String? assunto;
+  final String tipo; // 'PDF' ou 'CSV': rótulos e tipo do arquivo
 
   @override
   State<BotoesPdf> createState() => _BotoesPdfState();
@@ -74,6 +79,7 @@ class _BotoesPdfState extends State<BotoesPdf> {
       titulo: widget.titulo,
       compartilhar: compartilhar,
       assunto: widget.assunto,
+      tipo: widget.tipo,
     );
     if (mounted) {
       setState(() {
@@ -90,14 +96,14 @@ class _BotoesPdfState extends State<BotoesPdf> {
         Expanded(
           child: FilledButton(
             onPressed: ativo ? () => _pdf(compartilhar: true) : null,
-            child: Text(_gerando ? 'Gerando PDF…' : 'Compartilhar PDF'),
+            child: Text(_gerando ? 'Gerando ${widget.tipo}…' : 'Compartilhar ${widget.tipo}'),
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: OutlinedButton(
             onPressed: ativo ? () => _pdf(compartilhar: false) : null,
-            child: const Text('Salvar PDF'),
+            child: Text('Salvar ${widget.tipo}'),
           ),
         ),
       ],

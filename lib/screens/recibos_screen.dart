@@ -10,6 +10,7 @@ import '../models/relatorio.dart';
 import '../shared/cobranca.dart';
 import '../shared/money.dart';
 import '../shared/preferencias.dart';
+import '../shared/transport_description.dart';
 import '../shared/whatsapp.dart';
 import '../theme.dart';
 import '../widgets/links.dart';
@@ -29,10 +30,10 @@ class RecibosScreen extends StatefulWidget {
 }
 
 class _RecibosScreenState extends State<RecibosScreen> {
-  late Future<List<Recibo>> _lista = widget.recibos.listar();
+  late Future<(List<Recibo>, int)> _lista = _carregar();
   final _busca = TextEditingController();
   late final Future<DateTime?> _ultimoBackup = ultimoBackup(widget.recibos.db);
-  String _situacao = 'todos'; // 'todos' | 'pendente' (Em aberto) | 'parcial' | 'quitado'
+  String _situacao = 'todos'; // 'todos' | 'pendente' (Em aberto) | 'parcial' | 'atrasado' | 'quitado' (Pagos)
   int? _clienteId; // null = todos
   String? _aluno; // chaveAluno; null = todos
   int? _ano; // ano da parcela; null = todos
@@ -44,10 +45,25 @@ class _RecibosScreenState extends State<RecibosScreen> {
     super.dispose();
   }
 
+  /// Recibos e o que entrou no caixa no mês: recarregados juntos a cada criação, pagamento ou edição.
+  Future<(List<Recibo>, int)> _carregar() async =>
+      (await widget.recibos.listar(), await widget.recibos.recebidoNoMes(DateTime.now()));
+
   // Bloco com chaves: um callback de seta devolveria a Future e o setState a rejeita no modo debug.
   void _recarregar() => setState(() {
-    _lista = widget.recibos.listar();
+    _lista = _carregar();
   });
+
+  Future<void> _gerarRecorrentes() async {
+    final avisos = ScaffoldMessenger.of(context);
+    try {
+      final criados = await widget.recibos.gerarRecorrentes(DateTime.now());
+      avisos.showSnackBar(SnackBar(content: Text('$criados recibo(s) do mês criado(s).')));
+    } catch (e) {
+      avisos.showSnackBar(SnackBar(content: Text(mensagemErro(e))));
+    }
+    if (mounted) _recarregar();
+  }
 
   Future<void> _novo() async {
     if (await abrirEditorRecibo(context, recibos: widget.recibos, clientes: widget.clientes)) _recarregar();
@@ -75,7 +91,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
   Future<void> _cobrar(Recibo r) async {
     final empresa = await EmpresaRepo(widget.recibos.db).obter();
     final nome = empresa.nomeFantasia.isNotEmpty ? empresa.nomeFantasia : empresa.razaoSocial;
-    final link = linkWhatsApp(r.clienteTelefone, mensagemCobranca(modeloCobranca, r, nome));
+    final link = linkWhatsApp(r.clienteTelefone, mensagemCobranca(modeloCobranca, r, nome, pix: empresa.pix));
     if (!mounted) return;
     if (link == null) {
       ScaffoldMessenger.of(
@@ -113,7 +129,8 @@ class _RecibosScreenState extends State<RecibosScreen> {
       (_aluno == null || chaveAluno(r.clienteId, r.parcelaNomeAluno ?? '') == _aluno) &&
       switch (_situacao) {
         'pendente' => !r.quitado,
-        'parcial' => !r.quitado && r.valorPago > 0,
+        'parcial' => r.parcial,
+        'atrasado' => r.atrasado(_hoje),
         'quitado' => r.quitado,
         _ => true,
       } &&
@@ -130,21 +147,21 @@ class _RecibosScreenState extends State<RecibosScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: FutureBuilder<List<Recibo>>(
+        child: FutureBuilder<(List<Recibo>, int)>(
           future: _lista,
           builder: (context, snap) {
             if (snap.hasError) {
               return Center(child: Text(mensagemErro(snap.error!), textAlign: TextAlign.center));
             }
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-            final todos = snap.data!;
+            final (todos, recebidoMes) = snap.data!;
             final filtrados = _filtrar(todos);
             // Tudo num só ListView: o topo (busca e filtros) rola junto com a lista em telas pequenas.
             return ListView.builder(
               padding: const EdgeInsets.only(bottom: 88), // espaço para o botão +
               itemCount: filtrados.length + 1,
               itemBuilder: (context, i) => i == 0
-                  ? _topo(todos, filtrados.isEmpty)
+                  ? _topo(todos, recebidoMes, filtrados.isEmpty)
                   : ItemRecibo(
                       recibo: filtrados[i - 1],
                       onVisualizar: () => _visualizar(filtrados[i - 1]),
@@ -159,12 +176,17 @@ class _RecibosScreenState extends State<RecibosScreen> {
     );
   }
 
-  Widget _topo(List<Recibo> todos, bool vazio) {
+  // Data de referência de "Atrasados", lida a cada build: virar o mês com o app aberto já atualiza.
+  DateTime get _hoje => DateTime.now();
+
+  Widget _topo(List<Recibo> todos, int recebidoMes, bool vazio) {
     final anos = {for (final r in todos) ?r.parcelaAno}.toList()..sort((a, b) => b - a);
     if (_ano != null && !anos.contains(_ano)) _ano = null; // o ano filtrado pode ter sumido após uma edição
-    final pendentes = todos.where((r) => !r.quitado).length;
+    final hoje = _hoje;
     final emAberto = todos.fold(0, (soma, r) => soma + r.saldo);
-    final bloqueados = todos.where((r) => r.bloqueado).length;
+    final abertos = todos.where((r) => !r.quitado).length;
+    final atrasados = todos.where((r) => r.atrasado(hoje)).length;
+    final recorrentes = RecibosRepo.recorrentesPendentes(todos, hoje).length;
     final clientes = {for (final r in todos) r.clienteId: r.clienteNome};
     if (_clienteId != null && !clientes.containsKey(_clienteId)) _clienteId = null;
     final alunos = <String, (String nome, String cliente)>{
@@ -189,17 +211,29 @@ class _RecibosScreenState extends State<RecibosScreen> {
         if (todos.isNotEmpty) _AvisoBackup(ultimo: _ultimoBackup, aoTocar: widget.aoIrParaBackup),
         Indicadores(
           [
+            ('Recebido em ${mesesParcela[hoje.month - 1].toLowerCase()}', formatCurrency(recebidoMes), corPago),
+            ('Em aberto e parciais ($abertos)', formatCurrency(emAberto), emAberto > 0 ? corPendente : null),
+            ('Atrasados', '$atrasados', atrasados > 0 ? corErro : null),
             ('No arquivo', '${todos.length}', null),
-            ('Com saldo', '$pendentes', pendentes > 0 ? corPendente : null),
-            ('Em aberto', formatCurrency(emAberto), emAberto > 0 ? corPendente : null),
-            ('Bloqueados por assinatura', '$bloqueados', null),
           ],
           aoTocar: {
-            'Com saldo': () => setState(() {
+            'Em aberto e parciais ($abertos)': () => setState(() {
               _situacao = 'pendente';
+            }),
+            'Atrasados': () => setState(() {
+              _situacao = 'atrasado';
             }),
           },
         ),
+        if (recorrentes > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: FilledButton.tonalIcon(
+              onPressed: _gerarRecorrentes,
+              icon: const Icon(Icons.autorenew),
+              label: Text('Gerar recibos do mês ($recorrentes)'),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: TextField(
@@ -214,18 +248,26 @@ class _RecibosScreenState extends State<RecibosScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: SegmentedButton<String>(
-            showSelectedIcon: false, // quatro opções cabem na largura do celular sem o ícone
-            segments: const [
-              ButtonSegment(value: 'todos', label: Text('Todos')),
-              ButtonSegment(value: 'pendente', label: Text('Em aberto')),
-              ButtonSegment(value: 'parcial', label: Text('Parciais')),
-              ButtonSegment(value: 'quitado', label: Text('Quitados')),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (valor, rotulo) in const [
+                ('todos', 'Todos'),
+                ('pendente', 'Em aberto'),
+                ('parcial', 'Parciais'),
+                ('atrasado', 'Atrasados'),
+                ('quitado', 'Pagos'),
+              ])
+                ChoiceChip(
+                  label: Text(rotulo),
+                  selected: _situacao == valor,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() {
+                    _situacao = valor;
+                  }),
+                ),
             ],
-            selected: {_situacao},
-            onSelectionChanged: (s) => setState(() {
-              _situacao = s.first;
-            }),
           ),
         ),
         Padding(
@@ -384,9 +426,17 @@ class ItemRecibo extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    r.quitado ? 'Quitado' : 'Saldo pendente',
+                    r.quitado
+                        ? 'Quitado'
+                        : r.atrasado(DateTime.now())
+                        ? 'Atrasado'
+                        : 'Saldo pendente',
                     style: TextStyle(
-                      color: r.quitado ? corPago : corPendente,
+                      color: r.quitado
+                          ? corPago
+                          : r.atrasado(DateTime.now())
+                          ? corErro
+                          : corPendente,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),

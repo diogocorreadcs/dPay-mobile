@@ -16,8 +16,10 @@ import 'screens/recibos_screen.dart';
 import 'screens/relatorios_screen.dart';
 import 'shared/ativacao.dart';
 import 'shared/atualizacao.dart';
+import 'shared/bloqueio.dart';
 import 'shared/preferencias.dart';
 import 'theme.dart';
+import 'widgets/bloqueio.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,32 +44,44 @@ class DpayApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: dpayTema, // lido de novo a cada troca de tema (trocarTema reconstrói tudo)
       builder: (context, filho) => AnnotatedRegion<SystemUiOverlayStyle>(value: estiloBarraSistema, child: filho!),
-      home: ativado ? _Inicio(db: db) : _Portao(db: db),
+      home: _Portao(db: db, ativado: ativado),
     );
   }
 }
 
-/// App oficial sem ativação: só a tela do código; ativado, abre o app normalmente.
+/// Antes do app: a tela do código (app oficial sem ativação) e depois o PIN (bloqueio ligado em Ajustes).
 class _Portao extends StatefulWidget {
-  const _Portao({required this.db});
+  const _Portao({required this.db, required this.ativado});
   final Database db;
+  final bool ativado;
 
   @override
   State<_Portao> createState() => _PortaoState();
 }
 
 class _PortaoState extends State<_Portao> {
-  bool _ativado = false;
+  late bool _ativado = widget.ativado;
+  bool _desbloqueado = !bloqueioAtivo;
 
   @override
-  Widget build(BuildContext context) => _ativado
-      ? _Inicio(db: widget.db)
-      : AtivacaoScreen(
-          pasta: p.dirname(widget.db.path),
-          aoAtivar: () => setState(() {
-            _ativado = true;
-          }),
-        );
+  Widget build(BuildContext context) {
+    if (!_ativado) {
+      return AtivacaoScreen(
+        pasta: p.dirname(widget.db.path),
+        aoAtivar: () => setState(() {
+          _ativado = true;
+        }),
+      );
+    }
+    if (!_desbloqueado) {
+      return TelaBloqueio(
+        aoDesbloquear: () => setState(() {
+          _desbloqueado = true;
+        }),
+      );
+    }
+    return _Inicio(db: widget.db);
+  }
 }
 
 class _Inicio extends StatefulWidget {
@@ -172,7 +186,7 @@ class _InicioState extends State<_Inicio> {
         action: SnackBarAction(
           label: 'Ver',
           onPressed: () => setState(() {
-            _aba = _abaConfiguracoes; // "Buscar atualizações" fica no fim de Configurações
+            _aba = _abaConfiguracoes; // "Verificar atualizações agora" fica no fim de Configurações
           }),
         ),
       ),

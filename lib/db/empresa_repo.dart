@@ -35,11 +35,13 @@ class EmpresaRepo {
     String razaoSocial = '',
     String cnpj = '',
     String telefone = '',
+    String? pix,
     String? logo,
     String? assinatura,
   }) async {
     exigirLicencaAtiva();
     if (nome.trim().isEmpty) throw DpayErro('Informe o nome da empresa.');
+    if ((pix?.trim().length ?? 0) > 300) throw DpayErro('Os dados de pagamento devem ter até 300 caracteres.');
     final cnpjDigitos = digitsOnly(cnpj);
     if (cnpjDigitos.isNotEmpty && !isValidCnpj(cnpjDigitos)) throw DpayErro('Informe um CNPJ válido.');
     if ((logo != null && imagem(logo) == null) || (assinatura != null && imagem(assinatura) == null)) {
@@ -50,6 +52,7 @@ class EmpresaRepo {
       'razao_social': razaoSocial.trim(),
       'cnpj': cnpjDigitos,
       'telefone': digitsOnly(telefone),
+      if (pix != null) 'pix': pix.trim(),
       'logo_path': logo,
       'assinatura_empresa_path': assinatura,
       'updated_at': agoraIso(),

@@ -99,6 +99,19 @@ const _migracoes = <List<String>>[
     'DROP INDEX IF EXISTS idx_pagamentos_recibo',
     'CREATE INDEX idx_clientes_nome ON clientes(nome COLLATE NOCASE, id)',
   ],
+  // v7 (v1.2.0): observação nos pagamentos, recibo recorrente mensal, dados de pagamento (Pix) da
+  // empresa e catálogo de serviços. Só acréscimos com padrão: nenhum dado existente muda.
+  [
+    "ALTER TABLE recibo_pagamentos ADD COLUMN observacao TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE recibos ADD COLUMN recorrente INTEGER NOT NULL DEFAULT 0 CHECK (recorrente IN (0, 1))',
+    "ALTER TABLE empresa ADD COLUMN pix TEXT NOT NULL DEFAULT ''",
+    '''CREATE TABLE catalogo_itens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      descricao TEXT NOT NULL CHECK (length(trim(descricao)) > 0),
+      valor INTEGER NOT NULL CHECK (valor > 0),
+      criado_em TEXT NOT NULL
+    )''',
+  ],
 ];
 
 /// Versão do schema deste app (o PRAGMA user_version de um banco atualizado).

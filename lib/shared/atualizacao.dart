@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../db/database.dart';
 
 /// Versão instalada. Precisa acompanhar o `version:` do pubspec.yaml (um teste confere).
-const versaoApp = '1.1.1';
+const versaoApp = '1.2.0';
 
 const _repositorio = 'diogocorreadcs/dPay-mobile';
 const _erroRede = 'Não foi possível verificar atualizações. Confira a conexão e tente mais tarde.';
