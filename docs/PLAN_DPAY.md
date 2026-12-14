@@ -4,7 +4,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 
 ## Estado atual (13/12/2026)
 
-**v1.0.2** (`version: 1.0.2+3`, `versaoApp` em `lib/shared/atualizacao.dart`). `flutter analyze` limpo, **112 testes** passando e APK de debug compilando. Schema na **v5**.
+**v1.1.0** (`version: 1.1.0+4`, `versaoApp` em `lib/shared/atualizacao.dart`). `flutter analyze` limpo, **119 testes** passando e APKs compilando. Schema na **v6**. Builds sempre com `--dart-define-from-file=.env` (número do suporte; o `.env` fica fora do Git, modelo em `.env.example`).
 
 | Bloco | Conteúdo | Situação |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Referência: dPay desktop em `..\dPay` (tag `v1.0.7`). Os nomes de tabelas e col
 | v1.0.0 · Lançamento | Licença MIT, `assets/banner.svg` e README; ícone do app com a marca (`flutter_launcher_icons` só em dev, ícone adaptativo e monocromático); logo da empresa nos PDFs dos relatórios; "Buscar atualizações" na aba Empresa (release `latest` do GitHub pelo `HttpClient`, links aceitos só do próprio repositório, APK aberto no navegador com `url_launcher`; permissão INTERNET só para isso); assinatura de release por `android/key.properties` (fora do Git) | concluído |
 | v1.0.1 · Melhorias | PDFs só com a logo da empresa (caixa única 150x60); relatório **por aluno** e filtros de clientes e alunos combinados (a seleção ganha do limite); ficha do cliente com histórico, Novo recibo e WhatsApp; resumo do recibo pelo WhatsApp; lista de recibos com filtro de cliente, aluno e Em aberto; lembrete de backup após 30 dias; assinatura em tela cheia na horizontal com Desfazer | concluído |
 | v1.0.2 · Teste e manual | Migração **v5** (`licenca`, linha única: início e último acesso do teste, escolha de migração). Build de teste por `--dart-define=DPAY_TESTE=true` (`dPay-mobile-teste.apk`): 7 dias, `exigirLicencaAtiva()` nas escritas dos repositórios e na restauração, aviso no topo das abas; licença mesclada ao restaurar (início mais antigo, último acesso mais recente); versão oficial por cima pergunta manter ou recomeçar do zero (`lib/db/licenca.dart`). Manual do usuário em PDF gerado pelo app (`lib/shared/manual_pdf.dart`) e visualizador com `PdfRenderer` nativo via `MethodChannel('dpay/pdf')` em `MainActivity.kt`, `PageView` e `InteractiveViewer` (`lib/screens/manual_screen.dart`). "Buscar atualizações" ignora o `-teste.apk` da release | concluído |
+| v1.1.0 · Ajustes, cobrança e desempenho | 5ª aba **Ajustes** (tela Configurações, `lib/screens/configuracoes_screen.dart`) com tema, mensagem de cobrança, backup e restauração (saíram da aba Empresa), avisos de atualização, Contatar suporte e Sobre o app. **Tema escuro**: as cores de `theme.dart` viram getters que leem `temaEscuro`; `trocarTema` marca toda a árvore para reconstruir; logos e assinaturas sobre `corPapel` (`emPapel`) e traço sempre `corTinta`. Preferências em `preferencias.json` ao lado do banco (restaurar backup não as troca). **Atualização automática** nativa (`AtualizacaoAgendada.kt`): `AlarmManager.setWindow` às 10h, 15h e 19h (janela de 15 min), só com Wi-Fi, notificação no canal "Atualizações", reagendada ao religar e ao atualizar; permissão `POST_NOTIFICATIONS` pedida uma vez e por botão (`MethodChannel('dpay/avisos')`). Aviso "Atualização disponível" ao abrir e ao voltar ao app (no máximo 1 consulta por hora). **Pagamento rápido/parcial** (`RecibosRepo.registrarPagamento`, folha em `lib/widgets/pagamento_rapido.dart`) na lista e na visualização. **Cobrança no WhatsApp** com modelo e variáveis (`lib/shared/cobranca.dart`) e guia das variáveis. Filtros Todos / Em aberto / Parciais / Quitados e busca também por número e CPF (texto normalizado uma vez por carga). Lembrete de backup em dois níveis (7 e 30 dias). **Suporte** (`lib/shared/suporte.dart`): `whatsapp://` e, sem WhatsApp, navegador ou copiar número. Manual reescrito com telas desenhadas em vetor, marcadores e setas, mais Salvar e Compartilhar. Migração **v6**: só índices (`idx_recibos_criado`, `idx_pagamentos_recibo_valor` cobrindo a soma, `idx_clientes_nome`) | concluído |
 
 Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e quebrava o filtro e as recargas no modo debug. A regra agora é usar callback com chaves (veja `CLAUDE.md`).
 
@@ -30,7 +31,7 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 - Dinheiro sempre em **centavos inteiros**.
 - Valor pago = `SUM(recibo_pagamentos.valor)`, a única fonte. Não existe "valor pago sem discriminação" (o desktop tem; o mobile decidiu não ter).
 - Um extrato cuja soma passe do valor total é **recusado**.
-- Pagamentos são lançados **dentro do editor do recibo**, como no desktop. Salvar substitui o extrato inteiro numa transação.
+- Pagamentos são lançados no editor do recibo, como no desktop (salvar substitui o extrato inteiro numa transação), ou pelo **Receber** (v1.1.0), que acrescenta um pagamento com as mesmas regras: recibo assinado recusa e o pago nunca passa do total.
 - Excluir recibo não existe (igual ao desktop). Cliente com recibos não pode ser excluído.
 - CPF e telefone são gravados só com dígitos e formatados na exibição.
 - A busca e os filtros da lista de recibos são feitos na tela, sobre `listar()`, como no desktop.
@@ -43,6 +44,8 @@ Correção registrada: um `setState(() => _x = future)` devolvia a `Future` e qu
 - **Pacotes novos só na etapa que exige**, avaliados caso a caso antes de instalar.
 - **Teste sem servidor:** o prazo fica no banco e no backup; não há trava que sobreviva a desinstalar sem backup (decisão de 13/12/2026). Teste e oficial com o mesmo `applicationId` e a mesma chave.
 - **Visualizador de PDF sem pacote:** `PdfRenderer` do Android por `MethodChannel`.
+- **Agendamento e notificação sem pacote (v1.1.0):** `AlarmManager` e `Notification.Builder` nativos em Kotlin, em vez de `workmanager` + `flutter_local_notifications` + `connectivity_plus`. Sem `SCHEDULE_EXACT_ALARM`: o horário tem janela de 15 minutos e o Doze pode adiar.
+- **Número do suporte fora do Git:** vem do `.env` por `String.fromEnvironment('DPAY_SUPORTE')`. Ele continua dentro do APK compilado; o `.env` só evita que fique no repositório.
 - Migrações: acrescentar a próxima versão na lista `_migracoes` de `database.dart`; nunca editar uma versão já instalada. Cada migração ganha um teste que parte da versão anterior.
 
 ## Próximas etapas (em ordem)

@@ -144,6 +144,40 @@ class RecibosRepo {
     });
   }
 
+  /// Pagamento rápido (quitar com um toque, [valor] nulo) ou parcial direto no recibo, sem abrir o
+  /// editor. Segue as regras do salvar(): recibo assinado não muda e o pago nunca passa do total.
+  Future<void> registrarPagamento(int id, {int? valor, required String data, required String forma}) async {
+    exigirLicencaAtiva();
+    if ((valor != null && valor <= 0) || !formasPagamento.contains(forma) || !_dataValida(data)) {
+      throw DpayErro('Confira a data, o valor e a forma de cada pagamento.');
+    }
+    await db.transaction((txn) async {
+      final rows = await txn.rawQuery(
+        '''SELECT r.valor_total, r.status_assinatura, r.empresa_assinou,
+                  COALESCE((SELECT SUM(p.valor) FROM recibo_pagamentos p WHERE p.recibo_id = r.id), 0) AS pago
+             FROM recibos r WHERE r.id = ?''',
+        [id],
+      );
+      if (rows.isEmpty) throw DpayErro('Este recibo não foi encontrado.');
+      final r = rows.first;
+      if (r['status_assinatura'] == 'ASSINADO' || r['empresa_assinou'] == 1) {
+        throw DpayErro('Desmarque as assinaturas antes de alterar este recibo.');
+      }
+      final saldo = (r['valor_total'] as int) - (r['pago'] as int);
+      if (saldo <= 0) throw DpayErro('Este recibo já está quitado.');
+      final pagar = valor ?? saldo;
+      if (pagar > saldo) {
+        throw DpayErro('O pagamento (${formatCurrency(pagar)}) passa do que falta (${formatCurrency(saldo)}).');
+      }
+      await txn.insert('recibo_pagamentos', {
+        'recibo_id': id,
+        'data_pagamento': data,
+        'valor': pagar,
+        'forma_pagamento': forma,
+      });
+    });
+  }
+
   /// Marca ou desmarca a assinatura de uma das partes (setSignatureStatus do desktop). A data é a da
   /// primeira marcação. [imagemCliente] é o PNG desenhado pelo cliente (nome em media/, de
   /// EmpresaRepo.guardarImagem); desmarcar ou trocar o desenho apaga o arquivo anterior.

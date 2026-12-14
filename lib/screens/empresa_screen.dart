@@ -3,25 +3,19 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-import '../db/backup.dart';
 import '../db/database.dart';
 import '../db/empresa_repo.dart';
 import '../shared/validation.dart';
 import '../theme.dart';
 import '../widgets/assinatura.dart';
 import '../widgets/pagina.dart';
-import '../widgets/sobre_app.dart';
 
-/// Aba Empresa (CompanyPage do desktop): perfil da empresa e, abaixo, backup e restauração.
+/// Aba Empresa (CompanyPage do desktop): perfil da empresa. Backup e restauração ficam em Configurações.
 class EmpresaScreen extends StatefulWidget {
-  const EmpresaScreen({super.key, required this.db, required this.aoTrocarBanco});
+  const EmpresaScreen({super.key, required this.db});
   final Database db;
-
-  /// Recebe a conexão nova depois de uma restauração (ou a reaberta depois de uma falha).
-  final ValueChanged<Database> aoTrocarBanco;
 
   @override
   State<EmpresaScreen> createState() => _EmpresaScreenState();
@@ -40,9 +34,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
   bool _salvando = false;
   bool _desenhando = false; // trava a rolagem enquanto o dedo está na área de desenho
   String? _erro;
-
-  late Future<DateTime?> _ultimo = ultimoBackup(widget.db);
-  bool _ocupado = false;
 
   @override
   void initState() {
@@ -155,76 +146,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     }
   }
 
-  Future<void> _executar(Future<String?> Function() acao) async {
-    final avisos = ScaffoldMessenger.of(context); // a restauração recria esta tela
-    setState(() {
-      _ocupado = true;
-    });
-    String? mensagem;
-    try {
-      mensagem = await acao();
-    } catch (e) {
-      mensagem = mensagemErro(e);
-    }
-    if (mensagem != null) avisos.showSnackBar(SnackBar(content: Text(mensagem)));
-    if (!mounted) return;
-    setState(() {
-      _ocupado = false;
-      _ultimo = ultimoBackup(widget.db);
-    });
-  }
-
-  Future<String?> _exportar() async {
-    final bytes = await gerarBackup(widget.db);
-    final agora = DateTime.now();
-    final hora = [agora.hour, agora.minute, agora.second].map((n) => n.toString().padLeft(2, '0')).join();
-    final destino = await FilePicker.saveFile(
-      fileName: 'dPay-backup-${dataIso(agora)}-$hora.zip',
-      bytes: bytes,
-      mimeType: 'application/zip',
-      dialogTitle: 'Exportar backup dPay',
-    );
-    if (destino == null) return null;
-    await registrarBackup(widget.db);
-    return 'Backup exportado com sucesso.';
-  }
-
-  Future<String?> _restaurar() async {
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restaurar backup'),
-        content: const Text(
-          'Restaurar este backup substituirá os dados atuais. Antes da substituição, '
-          'será criado um backup de segurança. Deseja continuar?',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar')),
-        ],
-      ),
-    );
-    if (confirmado != true) return null;
-    final arquivo = await FilePicker.pickFile(dialogTitle: 'Restaurar backup dPay');
-    if (arquivo == null) return null;
-
-    final db = widget.db;
-    final copia = File(p.join(p.dirname(db.path), 'dpay-restauracao.tmp'));
-    try {
-      if ((arquivo.lengthSync() ?? 0) > limiteBackupBytes) throw DpayErro('O backup excede o limite de 50 MB.');
-      final saida = copia.openWrite();
-      await saida.addStream(arquivo.readAsByteStream());
-      await saida.close();
-      widget.aoTrocarBanco(await restaurarBackup(db, copia.path));
-      return 'Backup restaurado.';
-    } catch (_) {
-      if (!db.isOpen) widget.aoTrocarBanco(await abrirBanco(db.path)); // a troca falhou e o banco anterior voltou
-      rethrow;
-    } finally {
-      if (await copia.exists()) await copia.delete();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -234,13 +155,13 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             const Cabecalho(
-              secao: 'CONFIGURAÇÕES',
+              secao: 'EMPRESA',
               titulo: 'Perfil da empresa',
               descricao: 'Identificação e assinatura usadas nos recibos emitidos.',
             ),
             if (_carregando)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text('Carregando perfil da empresa…', style: TextStyle(color: corTextoSecundario)),
               )
             else ...[
@@ -249,7 +170,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
               if (_erro != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Text(_erro!, style: const TextStyle(color: corErro)),
+                  child: Text(_erro!, style: TextStyle(color: corErro)),
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -259,28 +180,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
                 ),
               ),
             ],
-            Superficie(
-              children: [
-                const RotuloSecao('Backup e restauração'),
-                const Text(
-                  'O arquivo inclui o banco de dados e as imagens da empresa.',
-                  style: TextStyle(color: corTextoSecundario),
-                ),
-                const SizedBox(height: 8),
-                FutureBuilder(future: _ultimo, builder: (context, snap) => _status(snap)),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: _ocupado ? null : () => _executar(_exportar),
-                  child: const Text('Exportar backup'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: _ocupado ? null : () => _executar(_restaurar),
-                  child: const Text('Restaurar backup'),
-                ),
-              ],
-            ),
-            const SobreApp(),
           ],
         ),
       ),
@@ -321,13 +220,13 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
 
   List<Widget> _identidadeVisual() {
     const titulo = TextStyle(fontWeight: FontWeight.w600);
-    const apoio = TextStyle(color: corTextoSecundario);
+    final apoio = TextStyle(color: corTextoSecundario);
     final logo = _empresa.imagem(_logo);
     final assinatura = _empresa.imagem(_assinatura);
     return [
       const RotuloSecao('Identidade visual'),
       const Text('Logo', style: titulo),
-      const Text('PNG, JPG ou WebP · até 5 MB.', style: apoio),
+      Text('PNG, JPG ou WebP · até 5 MB.', style: apoio),
       if (logo != null) _Previa(logo, altura: 72, descricao: 'Prévia do logo'),
       const SizedBox(height: 8),
       OutlinedButton(
@@ -336,7 +235,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
       ),
       const Divider(height: 32),
       const Text('Assinatura da empresa', style: titulo),
-      const Text('Envie uma imagem ou desenhe abaixo.', style: apoio),
+      Text('Envie uma imagem ou desenhe abaixo.', style: apoio),
       if (assinatura != null) _Previa(assinatura, altura: 64, descricao: 'Prévia da assinatura'),
       const SizedBox(height: 8),
       OutlinedButton(onPressed: () => _escolherImagem(prefixoAssinatura), child: const Text('Enviar imagem')),
@@ -352,21 +251,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
       ),
     ];
   }
-
-  Widget _status(AsyncSnapshot<DateTime?> snap) {
-    if (snap.hasError) return Text(mensagemErro(snap.error!), style: const TextStyle(color: corErro));
-    if (snap.connectionState != ConnectionState.done) return const SizedBox(height: 20);
-    final ultimo = snap.data;
-    if (ultimo == null) {
-      return const Text('Nenhum backup exportado ainda.', style: TextStyle(color: corPendente));
-    }
-    final dias = DateTime.now().difference(ultimo).inDays;
-    final hora = '${ultimo.hour.toString().padLeft(2, '0')}:${ultimo.minute.toString().padLeft(2, '0')}';
-    return Text(
-      'Último backup exportado em ${dataBr(dataIso(ultimo))} $hora · ${haDias(dias)}',
-      style: TextStyle(color: dias > 30 ? corPendente : corTextoSecundario),
-    );
-  }
 }
 
 class _Previa extends StatelessWidget {
@@ -381,7 +265,7 @@ class _Previa extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Image.file(arquivo, height: altura, semanticLabel: descricao),
+        child: emPapel(Image.file(arquivo, height: altura, semanticLabel: descricao)),
       ),
     );
   }

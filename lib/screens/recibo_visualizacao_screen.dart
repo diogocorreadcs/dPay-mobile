@@ -16,6 +16,9 @@ import '../shared/transport_description.dart';
 import '../shared/validation.dart';
 import '../shared/whatsapp.dart';
 import '../theme.dart';
+import '../shared/cobranca.dart';
+import '../shared/preferencias.dart';
+import '../widgets/pagamento_rapido.dart';
 import '../widgets/assinatura.dart';
 import '../widgets/links.dart';
 import '../widgets/pagina.dart';
@@ -109,15 +112,46 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
     );
   }
 
-  /// Resumo do recibo no WhatsApp do cliente (o PDF vai pelo "Compartilhar PDF").
+  /// Receber (quitar ou parcial), cobrar com o modelo de Configurações e o resumo no WhatsApp do cliente
+  /// (o PDF vai pelo "Compartilhar PDF").
   Widget _whatsapp(Recibo r, Empresa empresa) {
     final assinatura = empresa.nomeFantasia.isNotEmpty ? empresa.nomeFantasia : empresa.razaoSocial;
     final link = linkWhatsApp(r.clienteTelefone, mensagemReciboWhatsApp(r, assinatura));
+    final cobranca = linkWhatsApp(r.clienteTelefone, mensagemCobranca(modeloCobranca, r, assinatura));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: OutlinedButton(
-        onPressed: link == null ? null : () => abrirLink(context, link),
-        child: Text(link == null ? 'WhatsApp: cadastre o telefone do cliente com DDD' : 'Enviar resumo no WhatsApp'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!r.quitado) ...[
+            FilledButton.icon(
+              onPressed: r.bloqueado
+                  ? null
+                  : () async {
+                      if (await receberPagamento(context, widget.recibos, r) && mounted) {
+                        setState(() {
+                          _dados = _buscar();
+                        });
+                      }
+                    },
+              icon: const Icon(Icons.payments_outlined),
+              label: const Text('Receber pagamento'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: cobranca == null ? null : () => abrirLink(context, cobranca),
+              icon: const Icon(Icons.chat_outlined),
+              label: const Text('Cobrar no WhatsApp'),
+            ),
+            const SizedBox(height: 8),
+          ],
+          OutlinedButton(
+            onPressed: link == null ? null : () => abrirLink(context, link),
+            child: Text(
+              link == null ? 'WhatsApp: cadastre o telefone do cliente com DDD' : 'Enviar resumo no WhatsApp',
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -209,9 +243,9 @@ class _ReciboVisualizacaoScreenState extends State<ReciboVisualizacaoScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Material(
-        color: Colors.white,
+        color: corSuperficie,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: corBorda),
+          side: BorderSide(color: corBorda),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Padding(
@@ -277,7 +311,7 @@ class _FolhaAssinaturaClienteState extends State<_FolhaAssinaturaCliente> {
           children: [
             const RotuloSecao('Assinatura do cliente'),
             Text(widget.nome, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            const Text('Desenhe a assinatura abaixo.', style: TextStyle(color: corTextoSecundario)),
+            Text('Desenhe a assinatura abaixo.', style: TextStyle(color: corTextoSecundario)),
             AcoesAssinatura(assinatura: _desenho, descricao: 'Área para o cliente assinar'),
             AreaAssinatura(assinatura: _desenho, descricao: 'Área para o cliente assinar'),
             const SizedBox(height: 16),
@@ -320,11 +354,11 @@ class _Documento extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = recibo;
-    const secundario = TextStyle(color: corTextoSecundario);
+    final secundario = TextStyle(color: corTextoSecundario);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: corSuperficie,
         border: Border.all(color: corBorda),
         borderRadius: BorderRadius.circular(6),
       ),
@@ -335,7 +369,7 @@ class _Documento extends StatelessWidget {
           if (logo != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Image.file(logo!, height: 56, semanticLabel: 'Logo da empresa'),
+              child: emPapel(Image.file(logo!, height: 56, semanticLabel: 'Logo da empresa')),
             ),
           Text(empresa.nomeExibicao, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           if (empresa.razaoSocial.isNotEmpty && empresa.nomeFantasia.isNotEmpty)
@@ -343,12 +377,12 @@ class _Documento extends StatelessWidget {
           if (empresa.cnpj.isNotEmpty)
             Text(
               'CNPJ: ${maskCnpj(empresa.cnpj)}',
-              style: const TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
+              style: TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
             ),
           if (empresa.telefone.isNotEmpty)
             Text(
               maskPhone(empresa.telefone),
-              style: const TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
+              style: TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
             ),
           const SizedBox(height: 16),
           Row(
@@ -357,7 +391,7 @@ class _Documento extends StatelessWidget {
               const Spacer(),
               Text(
                 r.codigo,
-                style: const TextStyle(
+                style: TextStyle(
                   color: corTextoSecundario,
                   fontWeight: FontWeight.w600,
                   fontFeatures: numerosTabulares,
@@ -394,13 +428,13 @@ class _Documento extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Text(
               'Criado em ${dataPorExtenso(DateTime.parse(r.criadoEm).toLocal())}',
-              style: const TextStyle(color: corTextoSecundario, fontSize: 12),
+              style: TextStyle(color: corTextoSecundario, fontSize: 12),
             ),
           ),
           const SizedBox(height: 16),
 
           const RotuloSecao('Extrato de pagamentos'),
-          if (pagamentos.isEmpty) const Text('Nenhum pagamento discriminado.', style: secundario),
+          if (pagamentos.isEmpty) Text('Nenhum pagamento discriminado.', style: secundario),
           for (final (i, p) in pagamentos.indexed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -454,11 +488,14 @@ class _BlocoAssinatura extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const pequeno = TextStyle(color: corTextoSecundario, fontSize: 12);
+    final pequeno = TextStyle(color: corTextoSecundario, fontSize: 12);
     return Column(
       children: [
-        SizedBox(height: 56, child: imagem == null ? null : Image.file(imagem!, semanticLabel: 'Assinatura: $nome')),
-        const Divider(height: 1, color: corTexto),
+        SizedBox(
+          height: 56,
+          child: imagem == null ? null : emPapel(Image.file(imagem!, semanticLabel: 'Assinatura: $nome')),
+        ),
+        Divider(height: 1, color: corTexto),
         const SizedBox(height: 4),
         Text(
           nome,

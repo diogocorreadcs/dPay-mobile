@@ -252,7 +252,7 @@ pw.Widget _extrato(List<Pagamento> pagamentos) {
           padding: const pw.EdgeInsets.all(8),
           child: pw.Text(
             'Nenhum pagamento discriminado.',
-            style: pw.TextStyle(fontSize: 9, color: pdfSecundario, fontStyle: pw.FontStyle.italic),
+            style: const pw.TextStyle(fontSize: 9, color: pdfSecundario, fontStyle: pw.FontStyle.italic),
           ),
         ),
     ],

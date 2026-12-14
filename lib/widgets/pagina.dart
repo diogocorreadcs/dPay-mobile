@@ -20,22 +20,17 @@ class Cabecalho extends StatelessWidget {
         children: [
           Text(
             secao,
-            style: const TextStyle(
-              color: corTextoSecundario,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .9,
-            ),
+            style: TextStyle(color: corTextoSecundario, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .9),
           ),
           const SizedBox(height: 4),
           Text(
             titulo,
-            style: const TextStyle(color: corTexto, fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.6),
+            style: TextStyle(color: corTexto, fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.6),
           ),
           if (descricao != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(descricao!, style: const TextStyle(color: corTextoSecundario)),
+              child: Text(descricao!, style: TextStyle(color: corTextoSecundario)),
             ),
         ],
       ),
@@ -56,7 +51,7 @@ class Indicadores extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: corSuperficie,
         border: Border.all(color: corBorda),
         borderRadius: BorderRadius.circular(6),
       ),
@@ -71,7 +66,7 @@ class Indicadores extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(rotulo, style: const TextStyle(color: corTextoSecundario, fontSize: 12)),
+                    Text(rotulo, style: TextStyle(color: corTextoSecundario, fontSize: 12)),
                     Text(
                       valor,
                       style: TextStyle(
@@ -102,7 +97,7 @@ class Superficie extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: corSuperficie,
         border: Border.all(color: corBorda),
         borderRadius: BorderRadius.circular(6),
       ),
@@ -141,7 +136,7 @@ class RotuloSecao extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         texto.toUpperCase(),
-        style: const TextStyle(color: corTextoSecundario, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .9),
+        style: TextStyle(color: corTextoSecundario, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .9),
       ),
     );
   }
@@ -178,13 +173,13 @@ class _LinhaValor extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: pendente ? corPendenteFundo : Colors.white,
-        border: Border.all(color: pendente ? const Color(0xFFF2D99A) : corBorda),
+        color: pendente ? corPendenteFundo : corSuperficie,
+        border: Border.all(color: pendente ? corPendenteBorda : corBorda),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         children: [
-          Text(rotulo, style: const TextStyle(color: corTextoSecundario)),
+          Text(rotulo, style: TextStyle(color: corTextoSecundario)),
           const Spacer(),
           Text(
             formatCurrency(centavos),
@@ -215,3 +210,11 @@ Future<DateTime?> escolherData(BuildContext context, DateTime inicial, {String t
     confirmText: 'OK',
   );
 }
+
+/// Fundo branco atrás de logos e assinaturas no tema escuro: são PNGs de traço escuro e fundo transparente.
+Widget emPapel(Widget imagem) => temaEscuro
+    ? DecoratedBox(
+        decoration: BoxDecoration(color: corPapel, borderRadius: BorderRadius.circular(4)),
+        child: Padding(padding: const EdgeInsets.all(4), child: imagem),
+      )
+    : imagem;

@@ -79,7 +79,7 @@ class AreaAssinatura extends StatelessWidget {
               onPointerCancel: (_) => aoTravarRolagem?.call(false),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: corCanvas,
+                  color: corPapel,
                   border: Border.all(color: corBorda),
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -100,7 +100,7 @@ class _Pintura extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pincel = Paint()
-      ..color = corTexto
+      ..color = corTinta
       ..strokeWidth = size.width * 4.5 / _largura
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round

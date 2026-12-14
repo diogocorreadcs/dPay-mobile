@@ -5,7 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:dpay_mobile/db/backup.dart';
 import 'package:dpay_mobile/db/database.dart';
 import 'package:dpay_mobile/db/empresa_repo.dart';
-import 'package:dpay_mobile/screens/empresa_screen.dart';
+import 'package:dpay_mobile/screens/configuracoes_screen.dart';
 import 'package:dpay_mobile/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -233,19 +233,19 @@ void main() {
     }
   });
 
-  group('tela Empresa', () {
-    testWidgets('sem backup exportado, o status aparece em âmbar', (tester) async {
+  group('tela Configurações', () {
+    testWidgets('sem backup exportado, o status aparece em vermelho', (tester) async {
       telaAlta(tester);
       final db = (await tester.runAsync(() => bancoEmArquivo('dpay.db')))!;
       await tester.pumpWidget(
         MaterialApp(
           theme: dpayTema,
-          home: EmpresaScreen(db: db, aoTrocarBanco: (_) {}),
+          home: ConfiguracoesScreen(db: db, aoTrocarBanco: (_) {}),
         ),
       );
       await esperarBanco(tester);
       final status = tester.widget<Text>(find.text('Nenhum backup exportado ainda.'));
-      expect(status.style?.color, corPendente);
+      expect(status.style?.color, corErro);
       expect(find.text('Exportar backup'), findsOneWidget);
       expect(find.text('Restaurar backup'), findsOneWidget);
     });

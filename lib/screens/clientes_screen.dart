@@ -153,7 +153,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
             if (c.saldoEmAberto > 0)
               TextSpan(
                 text: ' · ${formatCurrency(c.saldoEmAberto)} em aberto',
-                style: const TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+                style: TextStyle(color: corPendente, fontWeight: FontWeight.w600),
               ),
           ],
         ),
@@ -294,7 +294,7 @@ class _ClienteDialogState extends State<ClienteDialog> {
             if (_erro != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text(_erro!, style: const TextStyle(color: corErro)),
+                child: Text(_erro!, style: TextStyle(color: corErro)),
               ),
             if (editando) ...[
               const SizedBox(height: 16),

@@ -64,3 +64,25 @@ desktop.ini
 # Artefatos de release (APKs e manual são anexados à release do GitHub, não ao Git)
 *.apk
 *.aab
+
+# Segredos e configuração local (o .env.example vai para o Git, sem os valores reais)
+.env
+.env.*
+!.env.example
+android/key.properties
+*.jks
+*.keystore
+
+# Artefatos de build e distribuição
+*.apk
+*.aab
+*.apks
+/dist/
+/release/
+
+# Temporários
+*.tmp
+*.bak
+*.orig
+/tmp/
+/assets/videos/

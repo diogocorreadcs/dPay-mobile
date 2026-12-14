@@ -67,8 +67,8 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
   }
 }
 
-const _apoio = TextStyle(color: corTextoSecundario);
-const _pequeno = TextStyle(color: corTextoSecundario, fontSize: 12);
+final _apoio = TextStyle(color: corTextoSecundario);
+final _pequeno = TextStyle(color: corTextoSecundario, fontSize: 12);
 const _valor = TextStyle(fontWeight: FontWeight.w600, fontFeatures: numerosTabulares);
 
 /// Valor com a quebra "Com NF · Sem NF" (TaxSummary do desktop). [pendente] pinta de âmbar se houver valor.
@@ -134,7 +134,7 @@ Widget _carregando() => const Padding(
 
 Widget _erro(Object e) => Padding(
   padding: const EdgeInsets.all(16),
-  child: Text(mensagemErro(e), style: const TextStyle(color: corErro)),
+  child: Text(mensagemErro(e), style: TextStyle(color: corErro)),
 );
 
 // ---------------------------------------------------------------------------------------------
@@ -399,13 +399,13 @@ class _ReciboDoRelatorio extends StatelessWidget {
               TextSpan(text: 'Contratado ${formatCurrency(r.valorTotal)}  ·  Pago ${formatCurrency(r.valorPago)}'),
               TextSpan(
                 text: '  ·  Falta ${formatCurrency(r.falta)}',
-                style: r.falta > 0 ? const TextStyle(color: corPendente, fontWeight: FontWeight.w600) : null,
+                style: r.falta > 0 ? TextStyle(color: corPendente, fontWeight: FontWeight.w600) : null,
               ),
             ],
           ),
         ),
         const SizedBox(height: 4),
-        if (r.pagamentosFiltrados.isEmpty) const Text('Sem pagamentos registrados no período.', style: _pequeno),
+        if (r.pagamentosFiltrados.isEmpty) Text('Sem pagamentos registrados no período.', style: _pequeno),
         for (final p in r.pagamentosFiltrados) _LinhaPagamento(p),
       ],
     );
@@ -817,13 +817,13 @@ class _DemonstrativoIrpfState extends State<_DemonstrativoIrpf> {
     _ResumoNf('Saldo pendente atual', d.pendente, pendente: true),
     Superficie(
       children: [
-        const Text('Clientes / recibos no período', style: _apoio),
+        Text('Clientes / recibos no período', style: _apoio),
         Text('${d.clientes.length} / ${d.recibos}', style: _valor.copyWith(fontSize: 20)),
       ],
     ),
     const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: RotuloSecao('Recebimentos por mês')),
-    const Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Text(
         'Valores separados conforme a nota fiscal vinculada ao recibo; agrupamento pela data do pagamento.',
         style: _pequeno,
@@ -848,8 +848,8 @@ class _DemonstrativoIrpfState extends State<_DemonstrativoIrpf> {
       ],
     ),
     const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: RotuloSecao('Detalhamento por cliente / pagador')),
-    const Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Text('Contratado e saldo usam o ano da parcela; recebido segue a data dos pagamentos.', style: _pequeno),
     ),
     if (d.clientes.isEmpty) const _Vazio('Nenhum lançamento neste ano-calendário.'),

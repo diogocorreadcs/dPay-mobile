@@ -91,6 +91,14 @@ const _migracoes = <List<String>>[
     )''',
     'INSERT INTO licenca (id) VALUES (1)',
   ],
+  // v6: só índices (nenhum dado muda). Lista de recibos já na ordem, soma dos pagamentos lida só do
+  // índice e clientes por nome; o índice antigo de pagamentos é prefixo do novo.
+  [
+    'CREATE INDEX idx_recibos_criado ON recibos(criado_em DESC, id DESC)',
+    'CREATE INDEX idx_pagamentos_recibo_valor ON recibo_pagamentos(recibo_id, valor)',
+    'DROP INDEX IF EXISTS idx_pagamentos_recibo',
+    'CREATE INDEX idx_clientes_nome ON clientes(nome COLLATE NOCASE, id)',
+  ],
 ];
 
 /// Versão do schema deste app (o PRAGMA user_version de um banco atualizado).

@@ -3,11 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../db/clientes_repo.dart';
 import '../db/backup.dart';
 import '../db/database.dart';
+import '../db/empresa_repo.dart';
 import '../db/recibos_repo.dart';
 import '../models/recibo.dart';
 import '../models/relatorio.dart';
+import '../shared/cobranca.dart';
 import '../shared/money.dart';
+import '../shared/preferencias.dart';
+import '../shared/whatsapp.dart';
 import '../theme.dart';
+import '../widgets/links.dart';
+import '../widgets/pagamento_rapido.dart';
 import '../widgets/pagina.dart';
 import 'recibo_editor_screen.dart';
 import 'recibo_visualizacao_screen.dart';
@@ -16,7 +22,7 @@ class RecibosScreen extends StatefulWidget {
   const RecibosScreen({super.key, required this.recibos, required this.clientes, this.aoIrParaBackup});
   final RecibosRepo recibos;
   final ClientesRepo clientes;
-  final VoidCallback? aoIrParaBackup; // o aviso de backup leva à aba Empresa
+  final VoidCallback? aoIrParaBackup; // o aviso de backup leva à aba Configurações
 
   @override
   State<RecibosScreen> createState() => _RecibosScreenState();
@@ -26,7 +32,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
   late Future<List<Recibo>> _lista = widget.recibos.listar();
   final _busca = TextEditingController();
   late final Future<DateTime?> _ultimoBackup = ultimoBackup(widget.recibos.db);
-  String _situacao = 'todos'; // 'todos' | 'pendente' (Em aberto) | 'quitado'
+  String _situacao = 'todos'; // 'todos' | 'pendente' (Em aberto) | 'parcial' | 'quitado'
   int? _clienteId; // null = todos
   String? _aluno; // chaveAluno; null = todos
   int? _ano; // ano da parcela; null = todos
@@ -62,24 +68,57 @@ class _RecibosScreenState extends State<RecibosScreen> {
     if (mounted) _recarregar(); // pode ter editado ou repetido lá dentro
   }
 
-  /// Mesmos filtros do ReceiptsPage do desktop, aplicados na lista já carregada.
-  /// A busca também procura no aluno; cliente e aluno se combinam com os demais filtros.
+  Future<void> _receber(Recibo r) async {
+    if (await receberPagamento(context, widget.recibos, r) && mounted) _recarregar();
+  }
+
+  Future<void> _cobrar(Recibo r) async {
+    final empresa = await EmpresaRepo(widget.recibos.db).obter();
+    final nome = empresa.nomeFantasia.isNotEmpty ? empresa.nomeFantasia : empresa.razaoSocial;
+    final link = linkWhatsApp(r.clienteTelefone, mensagemCobranca(modeloCobranca, r, nome));
+    if (!mounted) return;
+    if (link == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Cadastre o telefone do cliente com DDD para cobrar no WhatsApp.')));
+      return;
+    }
+    await abrirLink(context, link);
+  }
+
+  // Texto de busca de cada recibo, normalizado uma vez por carga da lista (e não a cada letra digitada).
+  List<Recibo>? _indexados;
+  List<String> _chaves = const [];
+
+  /// Mesmos filtros do ReceiptsPage do desktop, aplicados na lista já carregada. A busca procura no
+  /// cliente, aluno, descrição, número do recibo e CPF; os filtros se combinam entre si.
   List<Recibo> _filtrar(List<Recibo> todos) {
+    if (!identical(_indexados, todos)) {
+      _indexados = todos;
+      _chaves = [
+        for (final r in todos)
+          normalizarNome([r.clienteNome, r.parcelaNomeAluno ?? '', r.descricao, r.codigo, r.clienteCpf].join('\n')),
+      ];
+    }
     final termo = normalizarNome(_busca.text.trim());
     return [
-      for (final r in todos)
-        if ((termo.isEmpty ||
-                normalizarNome(r.clienteNome).contains(termo) ||
-                normalizarNome(r.parcelaNomeAluno ?? '').contains(termo) ||
-                normalizarNome(r.descricao).contains(termo)) &&
-            (_clienteId == null || r.clienteId == _clienteId) &&
-            (_aluno == null || chaveAluno(r.clienteId, r.parcelaNomeAluno ?? '') == _aluno) &&
-            (_situacao == 'todos' || r.quitado == (_situacao == 'quitado')) &&
-            (_ano == null || r.parcelaAno == _ano) &&
-            (_notaFiscal == 'todas' || r.notaFiscal == (_notaFiscal == 'com')))
-          r,
+      for (var i = 0; i < todos.length; i++)
+        if (_passa(todos[i], termo.isEmpty || _chaves[i].contains(termo))) todos[i],
     ];
   }
+
+  bool _passa(Recibo r, bool achou) =>
+      achou &&
+      (_clienteId == null || r.clienteId == _clienteId) &&
+      (_aluno == null || chaveAluno(r.clienteId, r.parcelaNomeAluno ?? '') == _aluno) &&
+      switch (_situacao) {
+        'pendente' => !r.quitado,
+        'parcial' => !r.quitado && r.valorPago > 0,
+        'quitado' => r.quitado,
+        _ => true,
+      } &&
+      (_ano == null || r.parcelaAno == _ano) &&
+      (_notaFiscal == 'todas' || r.notaFiscal == (_notaFiscal == 'com'));
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +149,8 @@ class _RecibosScreenState extends State<RecibosScreen> {
                       recibo: filtrados[i - 1],
                       onVisualizar: () => _visualizar(filtrados[i - 1]),
                       onEditar: () => _editar(filtrados[i - 1]),
+                      onReceber: () => _receber(filtrados[i - 1]),
+                      onCobrar: () => _cobrar(filtrados[i - 1]),
                     ),
             );
           },
@@ -166,7 +207,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Buscar recibos',
-              hintText: 'Buscar por cliente, aluno ou descrição',
+              hintText: 'Cliente, aluno, descrição, nº ou CPF',
               prefixIcon: Icon(Icons.search),
             ),
           ),
@@ -174,9 +215,11 @@ class _RecibosScreenState extends State<RecibosScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: SegmentedButton<String>(
+            showSelectedIcon: false, // quatro opções cabem na largura do celular sem o ícone
             segments: const [
               ButtonSegment(value: 'todos', label: Text('Todos')),
               ButtonSegment(value: 'pendente', label: Text('Em aberto')),
+              ButtonSegment(value: 'parcial', label: Text('Parciais')),
               ButtonSegment(value: 'quitado', label: Text('Quitados')),
             ],
             selected: {_situacao},
@@ -287,7 +330,7 @@ class _RecibosScreenState extends State<RecibosScreen> {
                   todos.isEmpty
                       ? 'Crie um recibo para começar seu histórico.'
                       : 'Altere a busca ou os filtros selecionados.',
-                  style: const TextStyle(color: corTextoSecundario),
+                  style: TextStyle(color: corTextoSecundario),
                 ),
               ],
             ),
@@ -298,17 +341,26 @@ class _RecibosScreenState extends State<RecibosScreen> {
 }
 
 class ItemRecibo extends StatelessWidget {
-  const ItemRecibo({super.key, required this.recibo, required this.onVisualizar, required this.onEditar});
+  const ItemRecibo({
+    super.key,
+    required this.recibo,
+    required this.onVisualizar,
+    required this.onEditar,
+    this.onReceber,
+    this.onCobrar,
+  });
   final Recibo recibo;
   final VoidCallback onVisualizar;
   final VoidCallback onEditar;
+  final VoidCallback? onReceber; // pagamento rápido ou parcial, só com saldo
+  final VoidCallback? onCobrar; // cobrança no WhatsApp, só com saldo
 
   @override
   Widget build(BuildContext context) {
     final r = recibo;
-    const pequeno = TextStyle(color: corTextoSecundario, fontSize: 12);
+    final pequeno = TextStyle(color: corTextoSecundario, fontSize: 12);
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: corBorda)),
       ),
       child: InkWell(
@@ -322,7 +374,7 @@ class ItemRecibo extends StatelessWidget {
                 children: [
                   Text(
                     r.codigo,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: corTextoSecundario,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -352,7 +404,7 @@ class ItemRecibo extends StatelessWidget {
                     if (r.parcela != null) TextSpan(text: 'Parcela: ${r.parcela} · '),
                     TextSpan(
                       text: r.notaFiscal ? 'Nota fiscal emitida' : 'Sem nota fiscal',
-                      style: r.notaFiscal ? const TextStyle(color: corPago) : null,
+                      style: r.notaFiscal ? TextStyle(color: corPago) : null,
                     ),
                   ],
                 ),
@@ -366,7 +418,7 @@ class ItemRecibo extends StatelessWidget {
                     if (!r.quitado)
                       TextSpan(
                         text: '  ·  Falta ${formatCurrency(r.saldo)}',
-                        style: const TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: corPendente, fontWeight: FontWeight.w600),
                       ),
                   ],
                 ),
@@ -378,21 +430,47 @@ class ItemRecibo extends StatelessWidget {
                   children: [
                     TextSpan(
                       text: 'Empresa: ${r.empresaAssinou ? 'assinou' : 'pendente'}',
-                      style: r.empresaAssinou ? const TextStyle(color: corPago) : null,
+                      style: r.empresaAssinou ? TextStyle(color: corPago) : null,
                     ),
                     const TextSpan(text: ' · '),
                     TextSpan(
                       text: 'Cliente: ${r.clienteAssinou ? 'assinou' : 'pendente'}',
-                      style: r.clienteAssinou ? const TextStyle(color: corPago) : null,
+                      style: r.clienteAssinou ? TextStyle(color: corPago) : null,
                     ),
                   ],
                 ),
               ),
               if (r.bloqueado)
-                const Text(
+                Text(
                   'Bloqueado por assinatura. Abra o recibo e desmarque todas as assinaturas para editar.',
                   style: pequeno,
                 ),
+              if (!r.quitado && (onReceber != null || onCobrar != null)) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (onReceber != null)
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: r.bloqueado ? null : onReceber,
+                          style: botaoCompacto,
+                          icon: const Icon(Icons.payments_outlined, size: 18),
+                          label: const Text('Receber'),
+                        ),
+                      ),
+                    if (onReceber != null && onCobrar != null) const SizedBox(width: 8),
+                    if (onCobrar != null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: onCobrar,
+                          style: botaoCompacto,
+                          icon: const Icon(Icons.chat_outlined, size: 18),
+                          label: const Text('Cobrar'),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -415,7 +493,8 @@ class ItemRecibo extends StatelessWidget {
   }
 }
 
-/// Lembrete no topo da lista quando nunca houve backup ou o último passou de 30 dias.
+/// Lembrete no topo da lista: âmbar quando o último backup passou de 7 dias, vermelho depois de 30
+/// ou quando nunca houve backup.
 class _AvisoBackup extends StatelessWidget {
   const _AvisoBackup({required this.ultimo, this.aoTocar});
   final Future<DateTime?> ultimo;
@@ -429,14 +508,18 @@ class _AvisoBackup extends StatelessWidget {
         if (snap.connectionState != ConnectionState.done || snap.hasError) return const SizedBox.shrink();
         final data = snap.data;
         final dias = data == null ? null : DateTime.now().difference(data).inDays;
-        if (dias != null && dias <= 30) return const SizedBox.shrink();
+        if (dias != null && dias <= diasLembreteBackup) return const SizedBox.shrink();
+        final grave = dias == null || dias > diasAlertaBackup;
+        final cor = grave ? corErro : corPendente;
         final texto = dias == null
             ? 'Nenhum backup exportado ainda. Toque para fazer o primeiro.'
+            : grave
+            ? 'Atenção: $dias dias sem backup. Toque para proteger seus dados agora.'
             : 'Faça um backup: o último foi ${haDias(dias)}.';
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Material(
-            color: corPendenteFundo,
+            color: grave ? corErroFundo : corPendenteFundo,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: InkWell(
               onTap: aoTocar,
@@ -445,12 +528,12 @@ class _AvisoBackup extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    const Icon(Icons.backup_outlined, color: corPendente),
+                    Icon(grave ? Icons.warning_amber_rounded : Icons.backup_outlined, color: cor),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         texto,
-                        style: const TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: cor, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],

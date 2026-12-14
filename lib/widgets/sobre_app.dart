@@ -8,7 +8,7 @@ import '../shared/atualizacao.dart';
 import '../theme.dart';
 import 'pagina.dart';
 
-/// Versão do app e "Buscar atualizações" (o botão do topo do desktop). Só consulta a rede quando tocado.
+/// Versão do app, manual e "Buscar atualizações" (o botão do topo do desktop), na aba Ajustes.
 class SobreApp extends StatefulWidget {
   const SobreApp({super.key, this.buscar = buscarUltimaRelease, this.abrir = _abrirNoNavegador});
   final Future<Release?> Function() buscar;
@@ -89,8 +89,9 @@ class _SobreAppState extends State<SobreApp> {
       children: [
         const RotuloSecao('Sobre o app'),
         const Text('dPay-mobile v$versaoApp', style: TextStyle(fontWeight: FontWeight.w600)),
-        const Text(
-          'A internet só é usada em Buscar atualizações, para consultar a última versão publicada no GitHub.',
+        Text(
+          'A internet só é usada para consultar a última versão publicada no GitHub: ao abrir o app, '
+          'às 10h, 15h e 19h (no Wi-Fi) e em Buscar atualizações.',
           style: TextStyle(color: corTextoSecundario),
         ),
         if (licencaAtual.teste)
@@ -98,7 +99,7 @@ class _SobreAppState extends State<SobreApp> {
             licencaAtual.expirado
                 ? 'Versão de teste: o período terminou.'
                 : 'Versão de teste: ${licencaAtual.diasRestantes} dia(s) restante(s).',
-            style: const TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+            style: TextStyle(color: corPendente, fontWeight: FontWeight.w600),
           ),
         if (_mensagem != null) ...[
           const SizedBox(height: 8),

@@ -116,7 +116,7 @@ void main() {
     }
 
     testWidgets('Empresa: salvar sem nome mostra o erro; desenhar e salvar grava a assinatura', (tester) async {
-      await abrir(tester, EmpresaScreen(db: db, aoTrocarBanco: (_) {}));
+      await abrir(tester, EmpresaScreen(db: db));
       expect(find.text('Perfil da empresa'), findsOneWidget);
 
       await tester.tap(find.text('Salvar perfil'));

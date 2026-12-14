@@ -1,21 +1,83 @@
 package com.dpay.dpay_mobile
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** Mostra o manual com o PdfRenderer do próprio Android (API 21+), sem pacote de visualização de PDF. */
+/**
+ * Mostra o manual com o PdfRenderer do próprio Android (API 21+), sem pacote de visualização de PDF,
+ * agenda a verificação de atualização (AtualizacaoAgendada.kt) e cuida da permissão de notificação.
+ */
 class MainActivity : FlutterActivity() {
     private var renderer: PdfRenderer? = null
+    private var pedidoNotificacao: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AtualizacaoAgendada.agendar(this)
+        // Android 13+: pede a permissão uma vez; depois, só pelo botão em Configurações.
+        val preferencias = getSharedPreferences("dpay", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && !notificacoesPermitidas() && !preferencias.getBoolean("pediuNotificacao", false)) {
+            preferencias.edit().putBoolean("pediuNotificacao", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PEDIDO_NOTIFICACAO)
+        }
+    }
+
+    private fun notificacoesPermitidas(): Boolean {
+        val ativas = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: false
+        return ativas && (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PEDIDO_NOTIFICACAO) {
+            pedidoNotificacao?.success(notificacoesPermitidas())
+            pedidoNotificacao = null
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dpay/avisos").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "permitidas" -> result.success(notificacoesPermitidas())
+                "pedir" -> when {
+                    notificacoesPermitidas() -> result.success(true)
+                    // Ainda dá para perguntar: o pedido do sistema responde em onRequestPermissionsResult.
+                    Build.VERSION.SDK_INT >= 33 &&
+                        (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ||
+                            !getSharedPreferences("dpay", MODE_PRIVATE).getBoolean("pediuNotificacao", false)) -> {
+                        getSharedPreferences("dpay", MODE_PRIVATE).edit().putBoolean("pediuNotificacao", true).apply()
+                        pedidoNotificacao?.success(false)
+                        pedidoNotificacao = result
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PEDIDO_NOTIFICACAO)
+                    }
+                    // Recusada de vez (ou desligada): só pelas configurações do app no Android.
+                    else -> {
+                        startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                        )
+                        result.success(false)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dpay/pdf").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -50,6 +112,10 @@ class MainActivity : FlutterActivity() {
     private fun fechar() {
         renderer?.close()
         renderer = null
+    }
+
+    companion object {
+        private const val PEDIDO_NOTIFICACAO = 7
     }
 
     override fun onDestroy() {

@@ -255,7 +255,7 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
                     if (_erro != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(_erro!, style: const TextStyle(color: corErro)),
+                        child: Text(_erro!, style: TextStyle(color: corErro)),
                       ),
                     FilledButton(
                       onPressed: _salvando || _clientes.isEmpty ? null : _salvar,
@@ -275,7 +275,7 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
       children: [
         const RotuloSecao('Dados do recibo'),
         if (_clientes.isEmpty)
-          const Text('Cadastre um cliente para continuar.', style: TextStyle(color: corPendente))
+          Text('Cadastre um cliente para continuar.', style: TextStyle(color: corPendente))
         else
           DropdownButtonFormField<int>(
             initialValue: _clienteId,
@@ -342,8 +342,8 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
             ),
           ],
         ),
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
           child: Text(
             'A sugestão aparece na descrição e continua editável.',
             style: TextStyle(color: corTextoSecundario, fontSize: 12),
@@ -390,8 +390,8 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
 
         const RotuloSecao('Extrato de pagamentos'),
         if (_pagamentos.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               'Adicione cada pagamento para detalhar data, valor e forma.',
               style: TextStyle(color: corTextoSecundario),
@@ -406,7 +406,7 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
         const SizedBox(height: 20),
 
         ResumoFinanceiro(total: _totalCentavos, pago: _pagoCentavos),
-        const Text(
+        Text(
           'Valores registrados em reais e armazenados em centavos.',
           style: TextStyle(color: corTextoSecundario, fontSize: 12),
         ),
@@ -420,7 +420,7 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: corSuperficie,
         border: Border.all(color: corBorda),
         borderRadius: BorderRadius.circular(6),
       ),
@@ -430,7 +430,7 @@ class _ReciboEditorScreenState extends State<ReciboEditorScreen> {
             children: [
               Text(
                 'Pagamento ${i + 1}',
-                style: const TextStyle(color: corTextoSecundario, fontWeight: FontWeight.w600),
+                style: TextStyle(color: corTextoSecundario, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
               TextButton(

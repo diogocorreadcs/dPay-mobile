@@ -39,7 +39,7 @@ O Flutter fica em `C:\src\flutter\bin` e não está no PATH do Bash: use `export
 dart format -l 120 lib test
 flutter analyze        # precisa ficar "No issues found!"
 flutter test           # todos passando
-flutter build apk --debug
+flutter build apk --debug --dart-define-from-file=.env   # .env fora do Git (copie de .env.example)
 flutter run -d RXGL30DPLFP   # SM S731B via USB (só quando o usuário pedir)
 ```
 

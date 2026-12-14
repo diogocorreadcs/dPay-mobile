@@ -192,6 +192,10 @@ Future<void> _apagar(String caminho) async {
 // para não se perder quando um backup é restaurado.
 File _metadados(Database db) => File(p.join(p.dirname(db.path), 'backup-metadata.json'));
 
+/// Dias sem backup até o lembrete aparecer (âmbar) e até virar alerta (vermelho).
+const diasLembreteBackup = 7;
+const diasAlertaBackup = 30;
+
 Future<DateTime?> ultimoBackup(Database db) async {
   final arquivo = _metadados(db);
   if (!await arquivo.exists()) return null;

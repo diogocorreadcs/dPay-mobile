@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'db/clientes_repo.dart';
@@ -7,15 +9,19 @@ import 'db/licenca.dart';
 import 'db/recibos_repo.dart';
 import 'db/relatorios_repo.dart';
 import 'screens/clientes_screen.dart';
+import 'screens/configuracoes_screen.dart';
 import 'screens/empresa_screen.dart';
 import 'screens/recibos_screen.dart';
 import 'screens/relatorios_screen.dart';
+import 'shared/atualizacao.dart';
+import 'shared/preferencias.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = await abrirBanco(); // conexão única para o app inteiro
   await carregarLicenca(db);
+  await carregarPreferencias(p.dirname(db.path)); // tema e mensagem de cobrança
   runApp(DpayApp(db: db));
 }
 
@@ -28,7 +34,8 @@ class DpayApp extends StatelessWidget {
     return MaterialApp(
       title: 'dPay',
       debugShowCheckedModeBanner: false,
-      theme: dpayTema,
+      theme: dpayTema, // lido de novo a cada troca de tema (trocarTema reconstrói tudo)
+      builder: (context, filho) => AnnotatedRegion<SystemUiOverlayStyle>(value: estiloBarraSistema, child: filho!),
       home: _Inicio(db: db),
     );
   }
@@ -44,12 +51,17 @@ class _Inicio extends StatefulWidget {
 
 class _InicioState extends State<_Inicio> {
   int _aba = 0;
+  static const _abaConfiguracoes = 4;
+  DateTime? _ultimaConsulta; // ao voltar para o app, consulta de novo só depois de 1 hora
+  late final _ciclo = AppLifecycleListener(onResume: _avisarAtualizacao);
   // A restauração de backup troca a conexão; os repositórios são recriados a partir dela.
   late Database _db = widget.db;
 
   @override
   void initState() {
     super.initState();
+    _ciclo; // começa a ouvir a volta ao app
+    WidgetsBinding.instance.addPostFrameCallback((_) => _avisarAtualizacao());
     if (licencaAtual.migracaoPendente) WidgetsBinding.instance.addPostFrameCallback((_) => _perguntarMigracao());
   }
 
@@ -105,6 +117,39 @@ class _InicioState extends State<_Inicio> {
     }
   }
 
+  @override
+  void dispose() {
+    _ciclo.dispose();
+    super.dispose();
+  }
+
+  /// Ao abrir o app (e ao voltar a ele), um aviso pequeno só quando há versão nova. Sem internet ou
+  /// com erro, nada aparece: o app continua offline.
+  Future<void> _avisarAtualizacao() async {
+    final agora = DateTime.now();
+    if (_ultimaConsulta != null && agora.difference(_ultimaConsulta!) < const Duration(hours: 1)) return;
+    _ultimaConsulta = agora;
+    Release? release;
+    try {
+      release = await buscarUltimaRelease();
+    } catch (_) {
+      return;
+    }
+    if (release == null || !release.maisNova || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Atualização disponível'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: 'Ver',
+          onPressed: () => setState(() {
+            _aba = _abaConfiguracoes; // "Buscar atualizações" fica no fim de Configurações
+          }),
+        ),
+      ),
+    );
+  }
+
   int _versao = 0; // muda a chave das telas para recarregarem depois de recomeçar do zero
 
   @override
@@ -120,12 +165,13 @@ class _InicioState extends State<_Inicio> {
           recibos: recibos,
           clientes: clientes,
           aoIrParaBackup: () => setState(() {
-            _aba = 3; // Empresa: seção Backup e restauração
+            _aba = _abaConfiguracoes; // seção Backup e restauração
           }),
         ),
         1 => ClientesScreen(clientes: clientes, recibos: recibos),
         2 => RelatoriosScreen(relatorios: RelatoriosRepo(_db), clientes: clientes),
-        _ => EmpresaScreen(
+        3 => EmpresaScreen(db: _db),
+        _ => ConfiguracoesScreen(
           db: _db,
           aoTrocarBanco: (db) async {
             await carregarLicenca(db); // o prazo do teste veio mesclado com o do backup
@@ -171,6 +217,11 @@ class _InicioState extends State<_Inicio> {
             selectedIcon: Icon(Icons.business),
             label: 'Empresa',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Ajustes', // "Configurações" não cabe em 5 abas; a tela tem esse título
+          ),
         ],
       ),
     );
@@ -191,12 +242,12 @@ class AvisoTesteEncerrado extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Row(
             children: [
-              const Icon(Icons.lock_clock_outlined, color: corPendente),
+              Icon(Icons.lock_clock_outlined, color: corPendente),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   mensagemTesteEncerrado,
-                  style: const TextStyle(color: corPendente, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: corPendente, fontWeight: FontWeight.w600),
                 ),
               ),
             ],

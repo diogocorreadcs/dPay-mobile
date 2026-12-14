@@ -2,6 +2,7 @@ import 'package:dpay_mobile/db/clientes_repo.dart';
 import 'package:dpay_mobile/db/recibos_repo.dart';
 import 'package:dpay_mobile/screens/recibo_editor_screen.dart';
 import 'package:dpay_mobile/screens/recibos_screen.dart';
+import 'package:dpay_mobile/shared/money.dart';
 import 'package:dpay_mobile/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +52,7 @@ void main() {
     var irParaBackup = 0;
     await abrir(tester, RecibosScreen(recibos: recibos, clientes: clientes, aoIrParaBackup: () => irParaBackup++));
 
-    // Nunca houve backup: o aviso leva à aba Empresa.
+    // Nunca houve backup: o aviso leva à aba Configurações.
     await tester.tap(find.text('Nenhum backup exportado ainda. Toque para fazer o primeiro.'));
     expect(irParaBackup, 1);
 
@@ -226,5 +227,36 @@ void main() {
       (novo.valorTotal, novo.valorPago, novo.notaFiscal, novo.parcelaMes, novo.parcelaAno),
       (30000, 0, false, 1, 2027),
     );
+  });
+
+  testWidgets('lista: Receber parcial recalcula Pago e Falta; Quitar fecha o recibo; filtro Parciais', (tester) async {
+    await preparar(tester);
+    await tester.runAsync(() => salvarRecibo(recibos, clienteId: clienteId, descricao: 'Mensalidade', total: 35000));
+    await abrir(tester, RecibosScreen(recibos: recibos, clientes: clientes));
+
+    await tester.tap(find.text('Receber'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quitar ${formatCurrency(35000)}'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Valor (R\$)'), '100,00');
+    await tester.pump();
+    expect(find.text(formatCurrency(25000)), findsOneWidget); // Falta já recalculada antes de gravar
+    await tester.tap(find.text('Registrar pagamento parcial'));
+    await esperarBanco(tester);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Falta ${formatCurrency(25000)}'), findsWidgets);
+
+    await tester.tap(find.text('Parciais'));
+    await tester.pump();
+    expect(find.text('Mensalidade'), findsOneWidget);
+
+    await tester.tap(find.text('Receber'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quitar ${formatCurrency(25000)}'));
+    await esperarBanco(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quitados'));
+    await tester.pump();
+    expect(find.text('Quitado'), findsOneWidget);
+    expect(find.text('Receber'), findsNothing);
   });
 }

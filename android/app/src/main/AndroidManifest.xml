@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Só para "Buscar atualizações" (API do GitHub); o resto do app funciona offline. -->
+    <!-- Só para consultar a última versão (API do GitHub); o resto do app funciona offline. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Verificação automática às 10h, 15h e 19h: só no Wi-Fi, reagendada ao religar, avisa por notificação. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="dPay"
         android:name="${applicationName}"
@@ -28,6 +32,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <receiver android:name=".VerificacaoReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -44,6 +54,11 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
+        </intent>
+        <!-- Contatar suporte: abre o WhatsApp direto. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="whatsapp"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

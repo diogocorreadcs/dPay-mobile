@@ -21,20 +21,22 @@ O **dPay-mobile** é a versão Android do [**dPay**](https://github.com/diogocor
 
 ### Funcionalidades
 
-- Operação financeira e armazenamento **100% local e offline**. A internet só é usada quando você toca em **Buscar atualizações**, para consultar a última release no GitHub e abrir o download do APK no navegador. Os botões de WhatsApp só abrem o app do WhatsApp com a conversa do cliente.
-- **Recibos:** código `RECIBO 00001`, busca por cliente, aluno ou descrição, filtros por cliente, aluno, situação (Todos / Em aberto / Quitados), ano da parcela e nota fiscal, editor em tela cheia com assistente de parcela (aluno, mês e ano), extrato de pagamentos e resumo Total / Pago / Falta, além de **Repetir próximo mês** e do resumo do recibo enviado pelo **WhatsApp** do cliente.
+- Operação financeira e armazenamento **100% local e offline**. A internet só é usada para consultar a última release no GitHub: ao abrir o app (aviso "Atualização disponível"), às **10h, 15h e 19h só no Wi-Fi** (notificação quando há versão nova) e em **Buscar atualizações**. Os botões de WhatsApp só abrem o app do WhatsApp.
+- **Recibos:** código `RECIBO 00001`, busca por cliente, aluno, descrição, número ou CPF, filtros por cliente, aluno, situação (Todos / Em aberto / Parciais / Quitados), ano da parcela e nota fiscal, editor em tela cheia com assistente de parcela (aluno, mês e ano), extrato de pagamentos e resumo Total / Pago / Falta, além de **Repetir próximo mês** e do resumo do recibo enviado pelo **WhatsApp** do cliente.
+- **Receber e cobrar:** pagamento rápido (Quitar com um toque) ou parcial direto na lista e no recibo, com Pago e Falta recalculados na hora, e **cobrança no WhatsApp** com mensagem personalizável e variáveis (`%primeiro_nome%`, `%competencia%`, `%falta%`...), com guia de ajuda.
 - **Assinaturas:** marcação de "Empresa assinou" e "Cliente assinou", com o cliente desenhando a assinatura na tela. Recibo assinado fica travado para edição.
 - **PDF do recibo:** A4 com logo, dados da empresa e do cliente, extrato e assinaturas, para compartilhar ou salvar.
 - **Clientes:** cadastro com CPF opcional validado, máscaras, resumo de recibos e saldo em aberto e **ficha do cliente** com histórico de recibos, **Novo recibo** e conversa no WhatsApp. A exclusão é bloqueada quando o cliente tem recibos.
 - **Relatórios:** relatório por cliente e **por aluno** (com o responsável), com filtros combinados (ano da parcela, clientes, alunos, período, forma de pagamento, situação, nota fiscal e limite) e calendário de 12 meses, e **demonstrativo IRPF** anual com contratado, recebido e saldo separados por nota fiscal. Os dois saem em PDF, e o IRPF também em texto ("Copiar resumo").
 - **Empresa:** perfil com nome, razão social, CNPJ, telefone, logo e assinatura (enviada ou desenhada). Sem logo cadastrada, os PDFs saem com o cabeçalho sem imagem.
-- **Backup:** exportação e restauração em `.zip` (banco e imagens), com validação completa do arquivo, cópia de segurança antes de restaurar e volta automática em caso de falha. A lista de recibos lembra de fazer backup quando o último passou de 30 dias.
+- **Backup:** exportação e restauração em `.zip` (banco e imagens), com validação completa do arquivo, cópia de segurança antes de restaurar e volta automática em caso de falha. A data do último backup aparece em Ajustes, e a lista de recibos lembra em âmbar depois de 7 dias e alerta em vermelho depois de 30.
+- **Ajustes:** tema **claro ou escuro**, mensagem de cobrança, backup, avisos de atualização, **manual ilustrado** (salvar e compartilhar o PDF) e **Contatar suporte** pelo WhatsApp.
 
 ---
 
 ### Instalação
 
-Baixe o `dPay-mobile-<versão>.apk` da [última release](https://github.com/diogocorreadcs/dPay-mobile/releases/latest) no celular e abra o arquivo. O Android pede para permitir a instalação de apps do navegador na primeira vez. Para atualizar, use **Empresa → Buscar atualizações** e instale o novo APK por cima: os dados são mantidos.
+Baixe o `dPay-mobile-<versão>.apk` da [última release](https://github.com/diogocorreadcs/dPay-mobile/releases/latest) no celular e abra o arquivo. O Android pede para permitir a instalação de apps do navegador na primeira vez. Para atualizar, use **Ajustes → Buscar atualizações** (ou toque no aviso de versão nova) e instale o novo APK por cima: os dados são mantidos.
 
 ---
 
@@ -49,7 +51,8 @@ flutter pub get                 # dependências
 flutter analyze                 # análise estática (deve ficar limpa)
 flutter test                    # todos os testes
 flutter run -d <id-do-aparelho> # roda no Android em modo debug
-flutter build apk --debug       # build\app\outputs\flutter-apk\app-debug.apk
+Copy-Item .env.example .env       # e preencha DPAY_SUPORTE (o .env não vai para o Git)
+flutter build apk --debug --dart-define-from-file=.env   # build\app\outputs\flutter-apk\app-debug.apk
 ```
 
 Ícones do app (só quando a arte mudar): `dart run flutter_launcher_icons`.
@@ -66,7 +69,7 @@ storeFile=<caminho absoluto do .jks, fora do repositório>
 ```
 
 ```powershell
-flutter build apk --release --target-platform android-arm,android-arm64
+flutter build apk --release --target-platform android-arm,android-arm64 --dart-define-from-file=.env
 # build\app\outputs\flutter-apk\app-release.apk (publicado como dPay-mobile-<versão>.apk)
 ```
 
@@ -75,7 +78,7 @@ flutter build apk --release --target-platform android-arm,android-arm64
 O mesmo app, compilado com `DPAY_TESTE=true`, e publicado como `dPay-mobile-teste.apk`:
 
 ```powershell
-flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=DPAY_TESTE=true
+flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=DPAY_TESTE=true --dart-define-from-file=.env
 Copy-Item build\app\outputs\flutter-apk\app-release.apk build\dPay-mobile-teste.apk
 ```
 

@@ -93,7 +93,7 @@ class _ClienteScreenState extends State<ClienteScreen> {
       body: FutureBuilder<List<Recibo>>(
         future: _historico,
         builder: (context, snap) {
-          final recibos = snap.data ?? const <Recibo>[];
+          final recibos = snap.data ?? <Recibo>[];
           final pago = recibos.fold(0, (s, r) => s + r.valorPago);
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
@@ -133,7 +133,7 @@ class _ClienteScreenState extends State<ClienteScreen> {
               if (snap.hasError)
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Text(mensagemErro(snap.error!), style: const TextStyle(color: corErro)),
+                  child: Text(mensagemErro(snap.error!), style: TextStyle(color: corErro)),
                 )
               else if (snap.connectionState != ConnectionState.done)
                 const Padding(
@@ -141,8 +141,8 @@ class _ClienteScreenState extends State<ClienteScreen> {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else if (recibos.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
+                Padding(
+                  padding: const EdgeInsets.all(16),
                   child: Text('Nenhum recibo deste cliente ainda.', style: TextStyle(color: corTextoSecundario)),
                 )
               else

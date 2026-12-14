@@ -1,19 +1,35 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-// Paleta do dPay desktop (src/renderer/styles.css e skill modelo-interface).
-const corCanvas = Color(0xFFF6F9F7);
-const corBorda = Color(0xFFDCE5DF);
-const corPrimaria = Color(0xFF156F4B);
-const corVerdeSuave = Color(0xFFE3F2EB);
-const corVerdeEscuro = Color(0xFF0F4C33);
-const corTexto = Color(0xFF13221B);
-const corTextoSecundario = Color(0xFF4B6156);
-const corBotaoSecundario = Color(0xFF244536);
-const corPago = Color(0xFF146B43);
-const corPendente = Color(0xFF8A5600);
-const corPendenteFundo = Color(0xFFFEF3C7);
-const corErro = Color(0xFFB91C1C);
-const corErroFundo = Color(0xFFFEE2E2);
+/// Tema escuro ligado em Configurações. As cores abaixo leem este valor: trocar o tema reconstrói
+/// o app inteiro (veja trocarTema em lib/shared/preferencias.dart).
+bool temaEscuro = false;
+
+Color _cor(int claro, int escuro) => Color(temaEscuro ? escuro : claro);
+
+// Paleta do dPay desktop (src/renderer/styles.css e skill modelo-interface); a escura segue os mesmos papéis.
+Color get corCanvas => _cor(0xFFF6F9F7, 0xFF0E1512);
+Color get corSuperficie => _cor(0xFFFFFFFF, 0xFF17211C);
+Color get corBorda => _cor(0xFFDCE5DF, 0xFF2B3B33);
+Color get corPrimaria => _cor(0xFF156F4B, 0xFF3FAF7E);
+Color get corSobrePrimaria => _cor(0xFFFFFFFF, 0xFF06231A);
+Color get corVerdeSuave => _cor(0xFFE3F2EB, 0xFF1C3A2C);
+Color get corVerdeEscuro => _cor(0xFF0F4C33, 0xFFBDEBD3);
+Color get corTexto => _cor(0xFF13221B, 0xFFE4EEE8);
+Color get corTextoSecundario => _cor(0xFF4B6156, 0xFF9FB5A9);
+Color get corRotulo => _cor(0xFF31483C, 0xFFB8CCC1);
+Color get corBotaoSecundario => _cor(0xFF244536, 0xFFD3E6DB);
+Color get corPago => _cor(0xFF146B43, 0xFF5CCB93);
+Color get corPendente => _cor(0xFF8A5600, 0xFFF0B54A);
+Color get corPendenteFundo => _cor(0xFFFEF3C7, 0xFF33270C);
+Color get corPendenteBorda => _cor(0xFFF2D99A, 0xFF5C4614);
+Color get corErro => _cor(0xFFB91C1C, 0xFFF28B8B);
+Color get corErroFundo => _cor(0xFFFEE2E2, 0xFF3A1717);
+
+// Papel e tinta não mudam com o tema: assinaturas e logos são imagens com fundo transparente e
+// traço escuro, que também vão para o PDF.
+const corPapel = Color(0xFFFFFFFF);
+const corTinta = Color(0xFF13221B);
 
 const numerosTabulares = [FontFeature.tabularFigures()];
 
@@ -27,47 +43,55 @@ final _raio = BorderRadius.circular(6);
 final _forma = RoundedRectangleBorder(borderRadius: _raio);
 const _alturaToque = Size(0, 48); // 42px no desktop; 48dp é o alvo de toque mínimo no Android
 
-final dpayTema = ThemeData(
-  colorScheme: const ColorScheme.light(
+ThemeData? _temaClaro, _temaEscuro;
+
+/// Tema do MaterialApp para o valor atual de [temaEscuro].
+ThemeData get dpayTema => temaEscuro ? (_temaEscuro ??= _criarTema()) : (_temaClaro ??= _criarTema());
+
+ThemeData _criarTema() => ThemeData(
+  brightness: temaEscuro ? Brightness.dark : Brightness.light,
+  colorScheme: ColorScheme(
+    brightness: temaEscuro ? Brightness.dark : Brightness.light,
     primary: corPrimaria,
-    onPrimary: Colors.white,
+    onPrimary: corSobrePrimaria,
     secondary: corPrimaria,
-    onSecondary: Colors.white,
+    onSecondary: corSobrePrimaria,
     secondaryContainer: corVerdeSuave,
     onSecondaryContainer: corVerdeEscuro,
-    surface: Colors.white,
+    surface: corSuperficie,
     onSurface: corTexto,
     onSurfaceVariant: corTextoSecundario,
     outline: corBorda,
     outlineVariant: corBorda,
     error: corErro,
+    onError: corSuperficie,
     errorContainer: corErroFundo,
     onErrorContainer: corErro,
   ),
   scaffoldBackgroundColor: corCanvas,
-  appBarTheme: const AppBarTheme(
+  appBarTheme: AppBarTheme(
     backgroundColor: corCanvas,
     foregroundColor: corTexto,
     elevation: 0,
     scrolledUnderElevation: 0,
   ),
-  dividerTheme: const DividerThemeData(color: corBorda, space: 1, thickness: 1),
+  dividerTheme: DividerThemeData(color: corBorda, space: 1, thickness: 1),
   inputDecorationTheme: InputDecorationTheme(
     filled: true,
-    fillColor: Colors.white,
+    fillColor: corSuperficie,
     floatingLabelBehavior: FloatingLabelBehavior.always, // rótulo sempre visível, como no desktop
-    labelStyle: const TextStyle(color: Color(0xFF31483C), fontWeight: FontWeight.w600),
+    labelStyle: TextStyle(color: corRotulo, fontWeight: FontWeight.w600),
     border: OutlineInputBorder(
       borderRadius: _raio,
-      borderSide: const BorderSide(color: corBorda),
+      borderSide: BorderSide(color: corBorda),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: _raio,
-      borderSide: const BorderSide(color: corBorda),
+      borderSide: BorderSide(color: corBorda),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: _raio,
-      borderSide: const BorderSide(color: corPrimaria, width: 2),
+      borderSide: BorderSide(color: corPrimaria, width: 2),
     ),
   ),
   filledButtonTheme: FilledButtonThemeData(
@@ -82,8 +106,8 @@ final dpayTema = ThemeData(
       minimumSize: _alturaToque,
       shape: _forma,
       foregroundColor: corBotaoSecundario,
-      backgroundColor: Colors.white,
-      side: const BorderSide(color: corBorda),
+      backgroundColor: corSuperficie,
+      side: BorderSide(color: corBorda),
       textStyle: const TextStyle(fontWeight: FontWeight.w600),
     ),
   ),
@@ -96,29 +120,36 @@ final dpayTema = ThemeData(
   ),
   segmentedButtonTheme: SegmentedButtonThemeData(
     style: SegmentedButton.styleFrom(
-      backgroundColor: Colors.white,
+      backgroundColor: corSuperficie,
       selectedBackgroundColor: corVerdeSuave,
       selectedForegroundColor: corVerdeEscuro,
-      side: const BorderSide(color: corBorda),
+      side: BorderSide(color: corBorda),
       shape: _forma,
     ),
   ),
   floatingActionButtonTheme: FloatingActionButtonThemeData(
     backgroundColor: corPrimaria,
-    foregroundColor: Colors.white,
+    foregroundColor: corSobrePrimaria,
     elevation: 1,
     highlightElevation: 2,
     shape: _forma,
   ),
-  navigationBarTheme: const NavigationBarThemeData(
-    backgroundColor: Colors.white,
+  navigationBarTheme: NavigationBarThemeData(
+    backgroundColor: corSuperficie,
     indicatorColor: corVerdeSuave,
     surfaceTintColor: Colors.transparent,
   ),
   dialogTheme: DialogThemeData(
-    backgroundColor: Colors.white,
+    backgroundColor: corSuperficie,
     surfaceTintColor: Colors.transparent,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
   ),
-  snackBarTheme: const SnackBarThemeData(backgroundColor: corTexto, behavior: SnackBarBehavior.floating),
+  snackBarTheme: SnackBarThemeData(
+    backgroundColor: corTexto,
+    contentTextStyle: TextStyle(color: corCanvas),
+    behavior: SnackBarBehavior.floating,
+  ),
 );
+
+/// Ícones da barra de status claros no tema escuro e escuros no claro.
+SystemUiOverlayStyle get estiloBarraSistema => temaEscuro ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;

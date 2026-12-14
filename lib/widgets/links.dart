@@ -14,3 +14,12 @@ Future<void> abrirLink(BuildContext context, Uri link) async {
   } catch (_) {}
   if (!abriu) avisos.showSnackBar(const SnackBar(content: Text('Não foi possível abrir o link.')));
 }
+
+/// Tenta abrir [link] fora do app, sem aviso: false quando nada abriu.
+Future<bool> tentarAbrir(Uri link) async {
+  try {
+    return await abrirExterno(link);
+  } catch (_) {
+    return false;
+  }
+}

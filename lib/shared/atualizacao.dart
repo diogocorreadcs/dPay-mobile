@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import '../db/database.dart';
 
 /// Versão instalada. Precisa acompanhar o `version:` do pubspec.yaml (um teste confere).
-const versaoApp = '1.0.2';
+const versaoApp = '1.1.0';
 
 const _repositorio = 'diogocorreadcs/dPay-mobile';
 const _erroRede = 'Não foi possível verificar atualizações. Confira a conexão e tente mais tarde.';
@@ -80,5 +82,27 @@ Future<Release?> buscarUltimaRelease() async {
     throw DpayErro(_erroRede);
   } finally {
     http.close(force: true);
+  }
+}
+
+/// Verificação automática (AtualizacaoAgendada.kt): às 10h, 15h e 19h, só no Wi-Fi, notifica se houver
+/// versão nova. Aqui só a permissão de notificação do Android 13+.
+const _canalAvisos = MethodChannel('dpay/avisos');
+
+/// Fora do Android (testes) ou sem a ponte nativa, conta como permitido para não mostrar o aviso.
+Future<bool> notificacoesPermitidas() async {
+  try {
+    return await _canalAvisos.invokeMethod<bool>('permitidas') ?? true;
+  } catch (_) {
+    return true;
+  }
+}
+
+/// Abre o pedido do sistema (ou as configurações do app, se o usuário já recusou antes).
+Future<bool> pedirNotificacoes() async {
+  try {
+    return await _canalAvisos.invokeMethod<bool>('pedir') ?? false;
+  } catch (_) {
+    return false;
   }
 }

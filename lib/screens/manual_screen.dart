@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../shared/atualizacao.dart';
 import '../shared/manual_pdf.dart';
 import '../theme.dart';
+import '../widgets/pdf_acoes.dart';
 
 /// Renderizador de PDF nativo (PdfRenderer em MainActivity.kt).
 const canalPdf = MethodChannel('dpay/pdf');
@@ -63,7 +65,7 @@ class _ManualScreenState extends State<ManualScreen> {
         future: _paginas,
         builder: (context, snap) {
           if (snap.hasError) {
-            return const Center(
+            return Center(
               child: Text('Não foi possível abrir o manual.', style: TextStyle(color: corErro)),
             );
           }
@@ -94,31 +96,39 @@ class _ManualScreenState extends State<ManualScreen> {
                   ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Página anterior',
+                      onPressed: _atual > 0 ? () => _irPara(_atual - 1) : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Página ${_atual + 1} de $total · pince para ampliar',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Próxima página',
+                      onPressed: _atual < total - 1 ? () => _irPara(_atual + 1) : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ),
+              // Salvar (Downloads ou outra pasta, pelo "Salvar como") e compartilhar pelo menu do Android.
               SafeArea(
                 top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Página anterior',
-                        onPressed: _atual > 0 ? () => _irPara(_atual - 1) : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Página ${_atual + 1} de $total · pince para ampliar',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: corTextoSecundario, fontFeatures: numerosTabulares),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Próxima página',
-                        onPressed: _atual < total - 1 ? () => _irPara(_atual + 1) : null,
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
+                minimum: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: BotoesPdf(
+                  gerar: gerarManualPdf,
+                  nome: () => 'dPay-manual-v$versaoApp.pdf',
+                  titulo: 'Salvar manual do dPay',
+                  assunto: 'Manual do dPay-mobile',
                 ),
               ),
             ],
